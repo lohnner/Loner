@@ -161,16 +161,24 @@ const salvage = (() => {
     redraw=true;
     render();
   }
+  let drag=null;
+  function clearDrag() {
+    drag=null;
+    slots.classList.remove("receiving");
+    grid.classList.remove("receiving");
+    slots.querySelector(".dropTarget")?.classList.remove("dropTarget");
+  }
   function draggable(cell,fromShip,index) {
-    const receiver=fromShip ? grid : slots;
     cell.draggable=true;
     cell.ondragstart=e=>{
       e.dataTransfer.setData(fromShip ? "application/x-ship" : "application/x-cache",String(index));
       e.dataTransfer.effectAllowed="move";
-      receiver.classList.add("receiving");
+      drag={fromShip,index};
+      if (!fromShip) slots.classList.add("receiving");
+      else if (current?.storage) grid.classList.add("receiving");
     };
-    cell.ondragend=()=>receiver.classList.remove("receiving");
-    cell.onclick=()=>transfer(fromShip,index);
+    cell.ondragend=clearDrag;
+    if (!fromShip || current?.storage) cell.onclick=()=>transfer(fromShip,index);
   }
   function repair(){
     if(repairing || combat.repairTime()!=null || !robots || !combat.hp() || combat.hp()>=22) return;
@@ -196,6 +204,7 @@ const salvage = (() => {
     if(readout.textContent!==text) readout.textContent=text;
   }
   function render() {
+    clearDrag();
     slots.replaceChildren();
     layout.forEach((item,index)=>{
       const cell = document.createElement("div");
@@ -206,7 +215,7 @@ const salvage = (() => {
       if (item) {
         cell.className="loaded";
         cell.append(itemIcon(item),item);
-        if (current?.storage) draggable(cell,true,index);
+        draggable(cell,true,index);
       }
       slots.append(cell);
     });
@@ -240,21 +249,36 @@ const salvage = (() => {
       grid.append(cell);
     }
   }
-  function receive(receiver,fromShip) {
-    const type=fromShip ? "application/x-ship" : "application/x-cache";
+  function receive(receiver) {
+    function accepts() {
+      return drag && cargo.open && (receiver===slots || (drag.fromShip && current?.storage));
+    }
     receiver.ondragover=e=>{
-      if (current && e.dataTransfer.types.includes(type)) e.preventDefault();
+      if (!accepts()) return;
+      const dest=e.target.closest("[data-slot]");
+      if (receiver===slots && drag.fromShip) {
+        if (!dest) return;
+        dest.classList.add("dropTarget");
+      }
+      e.preventDefault();
     };
+    receiver.ondragleave=e=>e.target.closest("[data-slot]")?.classList.remove("dropTarget");
     receiver.ondrop=e=>{
       e.preventDefault();
-      receiver.classList.remove("receiving");
-      const index=e.dataTransfer.getData(type);
+      if (!accepts()) return;
+      const {fromShip,index}=drag;
+      clearDrag();
       const dest=e.target.closest("[data-slot]");
-      if (index!=="") transfer(fromShip,Number(index),dest ? Number(dest.dataset.slot) : null);
+      const slot=dest ? Number(dest.dataset.slot) : null;
+      if (receiver===slots && fromShip) {
+        if (slot===null || slot===index) return;
+        [layout[index],layout[slot]]=[layout[slot],layout[index]];
+        render();
+      } else transfer(fromShip,index,slot);
     };
   }
-  receive(slots,false);
-  receive(grid,true);
+  receive(slots);
+  receive(grid);
   el("eatSoup").onclick=()=>{
     if (!soups) return;
     if (!station.eatSoup()) {
@@ -267,8 +291,7 @@ const salvage = (() => {
   };
   el("cargo").addEventListener("close",()=>{
     if (!el("cargo").open) current=null;
-    slots.classList.remove("receiving");
-    grid.classList.remove("receiving");
+    clearDrag();
   });
   return {init,used,inventory,openNearby,draw,checkHour,addKit,repair,updateRepair,kits:()=>robots};
 })();

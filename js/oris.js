@@ -35,7 +35,10 @@ const station = (() => {
     fuel = Math.max(0,fuel-distance/1600);
     const gauge = byId("fuel");
     const label = fuel ? "Combustível "+Math.ceil(fuel)+"%" : "0% · Emergência";
-    if (gauge.textContent!==label) gauge.textContent = label;
+    if (gauge.textContent!==label) {
+      gauge.textContent = label;
+      byId("fuelFill").style.width = Math.ceil(fuel)+"%";
+    }
     gauge.classList.toggle("low",fuel<=20);
   }
   function eatSoup() {
@@ -53,7 +56,7 @@ const station = (() => {
     vitals.hidden = false;
     vitals.querySelector("b").textContent = credits+" CR";
     vitals.querySelector("span").textContent = "Saciedade "+Math.ceil(fullness)+"%";
-    vitals.querySelector("i").style.width = fullness+"%";
+    byId("satietyFill").style.width = fullness+"%";
     vitals.classList.toggle("hungry",fullness<=20);
     shop.button.textContent = needsDelivery() ? "◆ Forja" : "Forja";
     diner.button.textContent = voucher ? "Sopa grátis" : "Restaurante";
