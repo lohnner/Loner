@@ -11,6 +11,7 @@ body { margin:0; overflow:hidden; background:#030614; color:white; font:14px Ari
 .blueprint:before,.blueprint:after { content:""; position:absolute; height:92%; aspect-ratio:1; border:1px dashed #75ecff66; border-radius:50% }
 .blueprint:after { height:68%; border-style:solid; opacity:.5 }
 .blueprint img { height:150px; position:relative; z-index:1; filter:drop-shadow(0 7px 9px #011024) }
+#repairPreview { position:absolute; width:auto; height:82%; z-index:2; pointer-events:none }
 .tiers { display:flex; gap:8px }
 .tiers div { flex:1; background:#143348; border:1px solid #265371; border-radius:6px; padding:8px; color:#bacfe2; font-size:12px; text-align:center }
 .tiers b { display:block; margin-top:4px; color:#6df3ff; font-size:15px }
@@ -129,6 +130,18 @@ output { font: bold 34px/1.4 Consolas,monospace; color:white; letter-spacing:0 }
 .track div { background:#ff902d; height:100%; width:0 }
 .keys,.keys span { display:flex; align-items:center; gap:7px }
 .keys { gap:22px }
+.flightHelp { display:flex; gap:14px; align-items:center }
+#flightKeys[hidden] { display:none }
+#toggleKeys { width:42px; height:31px; font:bold 14px Arial; background-color:#091325cc }
+#toggleKeys:hover,#toggleKeys[aria-expanded="true"] { color:#8ff4ff; border-color:#8ff4ff }
+@media(max-width:930px) {
+  .flightHelp { flex-direction:column; align-items:flex-end; gap:6px }
+  #flightKeys { gap:8px; font-size:0 }
+}
+@media(max-width:540px) {
+  #flightKeys { gap:4px }
+  #flightKeys kbd { width:clamp(26px,8vw,40px); height:34px }
+}
 kbd { width:31px; height:31px; font:bold 14px Arial; touch-action:none }
 section:not([hidden]) { display:grid; place-content:center; justify-items:center; background:#020719bf; backdrop-filter:blur(5px); z-index:1 }
 #resume { width:140px; font-weight:bold }
@@ -198,7 +211,7 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 /* Convés dos Oris */
 .aboard :is(aside,footer,#task,#tower,#modes,body>canvas) { display:none!important }
 #deck:not([hidden]) { position:fixed; inset:0; background:radial-gradient(ellipse,#193449,#020814); display:grid; place-items:center }
-#hall { position:relative; width:min(100vw,150dvh); aspect-ratio:3/2; background:url(oris.png) center/cover; cursor:crosshair }
+#hall { position:relative; width:min(100vw,150dvh); aspect-ratio:3/2; background:url(../imagens/cenarios/oris.png) center/cover; cursor:crosshair }
 #walker { position:absolute; height:10%; aspect-ratio:1; transform:translate(-50%,-100%) scaleX(var(--face,1)); pointer-events:none }
 #walker:before { content:""; position:absolute; inset:82% 13% -5%; border-radius:50%; background:#09152588; box-shadow:0 0 8px #00f6ff; border:2px solid #71feff }
 #walker img { position:relative; height:100%; filter:drop-shadow(0 2px 2px #031328) }
@@ -253,7 +266,7 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #cacheSlots button:hover,#slots.receiving div:not(.loaded) { border-color:#79fff3; color:white; background:#17394a }
 #cacheSlots button:disabled { opacity:.6; cursor:default }
 #cacheSlots img,.soup { position:absolute; width:60%; left:20%; top:8%; pointer-events:none }
-.soup { background:url(cargas.png) 100% 100%/300% 200%; aspect-ratio:1 }
+.soup { background:url(../imagens/itens/cargas.png) 100% 100%/300% 200%; aspect-ratio:1 }
 #lootHint { margin:12px 0 0; font-size:13px; color:#aad1dd }
 #eatSoup { width:auto; padding:0 14px; height:34px; margin-bottom:12px; background:#104852; border-color:#4cbdb4 }
 .storage .readings:last-child { gap:10px; flex-wrap:wrap }
@@ -267,7 +280,7 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 }
 
 /* Cabine do Piloto */
-#hall.inCabin { background-image:url(cabine.png) }
+#hall.inCabin { background-image:url(../imagens/cenarios/cabine.png) }
 #hall.inCabin :is(#shop,#diner,#hangar,#pump,#cabin),
 #hall:not(.inCabin) :is(#chest,#fridge,#exitCabin) { display:none }
 #cabin { top:86%; left:21% }
@@ -291,4 +304,72 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #battleHud:not([hidden]) { position:fixed; pointer-events:none; left:50%; transform:translateX(-50%); bottom:5vh; background:#081529e8; border:1px solid #5cf4ff80; padding:10px 16px; font:bold 13px "Segoe UI",sans-serif; border-radius:10px; color:#9ffffb; white-space:nowrap }
 #battleHud.hit { color:#ffb399; border-color:#ff574f; background:#421323e8 }
 .aboard #battleHud { display:none!important }
+@media(max-width:1650px) { #battleHud:not([hidden]) { bottom:calc(5vh + 46px);font-size:12px } }
 @media(max-width:980px) { #battleHud:not([hidden]) { bottom:25vh;font-size:11px } }
+@media(max-width:760px) { .keys { gap:6px; font-size:0 } }
+@media(max-width:540px) { .keys { display:grid; grid-template-columns:repeat(2,auto) } }
+#supplies { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px }
+#supplies button { width:auto; padding:0 10px; height:34px; margin:0; font-weight:bold }
+#repairHull { color:#97ffec; border-color:#46c7ba; background:#093e43 }
+#repairHull:disabled { opacity:.55; cursor:default }
+#hullReadout { color:#bde4ed; font-size:12px }
+#slots .loaded:has(img[src="imagens/itens/microrrobos.svg"]),#cacheSlots button:has(img[src="imagens/itens/microrrobos.svg"]) { background:radial-gradient(#15515c,#0d202e); border-color:#45d7ca; font-size:clamp(8px,1vw,11px) }
+#battleHud:not([hidden]) { max-width:94vw; white-space:normal; text-align:center }
+
+/* Habilidades de voo */
+#skills:not([hidden]) {
+  --slot:clamp(44px,4.5vw,60px);
+  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  display:grid; grid-template-columns:repeat(5,var(--slot)); gap:6px;
+  padding:6px; border:1px solid #688baa80; border-radius:13px;
+  background:linear-gradient(#162b43ef,#060e1cf5); box-shadow:0 5px 20px #0009;
+}
+#skills button,#skills i {
+  position:relative; width:var(--slot); height:var(--slot); padding:0;
+  border-radius:8px; background:#061022bc; border:1px solid #354760;
+  box-shadow:inset 0 0 12px #020712a0;
+}
+#skills i::after { content:""; position:absolute; inset:41%; border:1px solid #263d55; transform:rotate(45deg) }
+#skills #autoAttack { color:#ffba79; background:radial-gradient(#d34425,#601a23 75%); border-color:#ef7958 }
+#skills #healSkill { background:radial-gradient(#1d947b,#083236 75%); border-color:#65d9b0 }
+#skills svg,#skills img { width:76%; height:76%; pointer-events:none }
+#skills img { margin-top:4% }
+#skills span,#skills small { z-index:1;
+  position:absolute; color:white; background:#020a16e6; border-radius:4px;
+  padding:1px 4px; font:bold 12px/15px Arial; pointer-events:none;
+}
+#skills span { top:-3px; left:-2px }
+#skills small { bottom:-2px; right:-2px; color:#acffda }
+#skills b:not(:empty) { position:absolute; inset:0; display:grid; place-items:center; color:white; background:#020b1cb5; font:bold 22px Arial; border-radius:inherit }
+#skills button:disabled { cursor:default }
+#skills button:disabled:not(.working) img { opacity:.57 }
+#skills button:not(:disabled):hover,#skills #autoAttack.locked { border-color:#ffdb78; box-shadow:0 0 10px #ff9f4288 }
+#skills #healSkill.working { box-shadow:0 0 10px #51f9ca80 }
+#battleHud:not([hidden]) { bottom:calc(5vh + clamp(44px,4.5vw,60px) + 22px); padding:5px 10px; font-size:12px }
+body:has(#tower:not([hidden])) #battleHud { display:none }
+@media(min-width:761px) and (min-height:561px){
+  #tower:not([hidden]) { bottom:max(16vh,calc(5vh + 86px)) }
+}
+@media(max-width:1700px) {
+  #flightKeys:not([hidden]) { position:absolute; bottom:42px; right:0; padding:9px; display:grid; grid-template-columns:auto auto; gap:7px 12px; background:#051124f5; border:1px solid #405c79; border-radius:9px; z-index:2 }
+}
+@media(max-width:1180px) {
+  body:not(.aboard) #vitals:not([hidden]) { font-size:11px; padding:6px 8px; gap:7px }
+  body:not(.aboard) #vitals div { display:none }
+}
+@media(max-width:760px) {
+  #skills:not([hidden]) { --slot:clamp(34px,8vw,44px); gap:3px; padding:4px }
+  #skills small,#skills span { font-size:10px; line-height:12px; padding:1px 3px }
+  #battleHud:not([hidden]) { bottom:calc(5vh + 118px); left:auto; right:3vw; transform:none }
+  body:not(.aboard) #vitals:not([hidden]) { bottom:calc(5vh + 49px); left:3vw }
+  #modes:not([hidden]) { bottom:calc(5vh + 80px) }
+  .speed { position:absolute; bottom:0; left:0; font-size:0; letter-spacing:0 }
+  .speed output { font-size:16px }
+  .track { width:17vw }
+  .flightHelp { margin-left:auto }
+}
+@media(max-width:420px) {
+  #skills:not([hidden]) { left:54% }
+  #battleHud:not([hidden]) { display:none }
+  #flightKeys:not([hidden]) { bottom:52px }
+}

@@ -1,15 +1,17 @@
 // Simulação compartilhada pelo modo solo e pelo servidor da sala.
 function createBattle() {
   const base={x:5000,y:-9520};
-  const cooldown=2, reach=1100;
-  const pilots=new Map(),shots=[],bursts=[];
+  const cooldown=3, reach=1100;
+  const damageRange={min:2,max:6};
+  const pilots=new Map(),shots=[],bursts=[],impacts=[],discharges=[];
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
   const range=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const turn=a=>Math.atan2(Math.sin(a),Math.cos(a));
   let clock=0,serial=0;
-  const patrolRadius=560, spacing=460;
+  const patrolRadius=1150, spacing=740;
+  const patrolAngle=i=>Math.PI/2+i*Math.PI*2/3+clock*0.1;
   function fighter(i){
-    let a=i*Math.PI*2/3+clock*0.22;
+    let a=patrolAngle(i);
     if(clock>0){
       // Reaparecer num trecho livre da órbita.
       for(let n=0;n<12;n++,a+=Math.PI/6){
@@ -18,7 +20,7 @@ function createBattle() {
       }
     }
     return {i,x:base.x+patrolRadius*Math.cos(a),y:base.y+patrolRadius*Math.sin(a),a:a+Math.PI,
-      vx:0,vy:0,leaving:false,hp:12,cool:1+i*0.45,flash:0};
+      vx:0,vy:0,leaving:false,enemy:null,hp:12,cool:1+i*0.45,flash:0};
   }
   const pirates=[0,1,2].map(fighter);
   function input(id,data){
@@ -42,6 +44,8 @@ function createBattle() {
     const dx=Math.sin(a),dy=-Math.cos(a),r=owner?60:43;
     shots.push({id:++serial,x:origin.x+dx*r,y:origin.y+dy*r,
       vx:dx*speed,vy:dy*speed,owner,life:2.6,speed,target:owner?target.i:target.id});
+    // O disparo pode atingir o alvo antes do próximo envio da sala.
+    discharges.push({id:serial,x:origin.x,y:origin.y,owner,time:clock});
     origin.cool=cooldown;
   }
   function steer(b,targets,dt){
@@ -52,10 +56,14 @@ function createBattle() {
     }
     b.cool-=dt;
     b.flash=Math.max(0,b.flash-dt);
-    const target=targets.filter(p=>range(p,base)<1270 && p.hp>0)
+    // Cada caça detecta por conta própria e só persegue dentro do setor.
+    const target=targets.filter(p=>{
+      const detection=p.id===b.enemy ? 1200 : p.selected===b.i ? reach : 780;
+      return p.hp>0 && range(p,base)<2400 && range(p,b)<=detection;
+    })
       .sort((p,q)=>range(p,b)-range(q,b))[0];
-    const phase=clock*0.22+b.i*Math.PI*2/3;
-    const orbit=phase+0.38;
+    b.enemy=target?.id ?? null;
+    const orbit=patrolAngle(b.i)+0.17;
     let dx=base.x+patrolRadius*Math.cos(orbit)-b.x;
     let dy=base.y+patrolRadius*Math.sin(orbit)-b.y;
     let bearing=Math.atan2(dx,-dy);
@@ -97,11 +105,11 @@ function createBattle() {
   }
   function step(dt){
     clock+=dt;
+    while(discharges.length && clock-discharges[0].time>0.25) discharges.shift();
     const live=[];
     for(const p of pilots.values()){
+      advanceRepair(p,dt);
       p.cool-=dt;
-      if(!p.hp && clock-p.hit>2 && range(p,base)>2000) p.hp=22;
-      if(p.hp && clock-p.hit>6 && range(p,base)>1600) p.hp=Math.min(22,p.hp+dt*2);
       if(p.active && p.hp && clock-p.updated<0.45) live.push(p);
     }
     for(const p of live){
@@ -118,24 +126,31 @@ function createBattle() {
       s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
       const impact=d<=s.speed*dt+(s.owner?43:48);
       if(impact){
+        const {min,max}=damageRange;
+        const damage=Math.min(hit.hp,s.owner ? min+Math.floor(Math.random()*(max-min+1)) : 1+Math.floor(Math.random()*3));
+        hit.hp-=damage;
+        const pilot=s.owner || s.target;
+        const lane=impacts.filter(e=>e.pilot===pilot && e.owner===s.owner).length;
+        impacts.push({pilot,owner:s.owner,target:s.target,damage,x:hit.x,y:hit.y,age:0,lane});
         if(s.owner){
-          hit.hp=Math.max(0,hit.hp-(2+Math.floor(Math.random()*5)));hit.flash=0.1;
+          hit.flash=0.1;
           if(!hit.hp){
             hit.respawn=50;
             bursts.push({x:hit.x,y:hit.y,age:0});
             for(const p of pilots.values()){
-              if(p.quest && (p.id===s.owner || (live.includes(p) && range(p,base)<1750)))
+              if(p.quest && (p.id===s.owner || (live.includes(p) && range(p,hit)<1750)))
                 p.kills=Math.min(3,p.kills+1);
             }
           }
         }else{
-          hit.hp=Math.max(0,hit.hp-(1+Math.floor(Math.random()*3)));hit.hit=clock;
-          if(!hit.hp) hit.losses++;
+          hit.hit=clock;
+          if(!hit.hp) {hit.losses++;hit.repairTime=null}
         }
       }
       if(impact || s.life<=0) shots.splice(i,1);
     }
     for(let i=bursts.length-1;i>=0;i--) if((bursts[i].age+=dt)>0.65) bursts.splice(i,1);
+    for(let i=impacts.length-1;i>=0;i--) if((impacts[i].age+=dt)>1.15) impacts.splice(i,1);
   }
   function tick(dt){
     while(dt>0){const h=Math.min(dt,1/60);step(h);dt-=h}
@@ -144,10 +159,28 @@ function createBattle() {
     const p=pilots.get(id);
     if(!p) return null;
     const close=range(p,base)<3200;
-    return {hp:p.hp,kills:p.kills,losses:p.losses,hit:clock-p.hit<0.2 && p.hp<22,
+    return {hp:p.hp,shotDelay:Math.max(0,p.cool),repairTime:p.repairTime??null,kills:p.kills,losses:p.losses,hit:clock-p.hit<0.2 && p.hp<22,
       pirates:close?pirates:[],bursts:close?bursts:[],
+      impacts:impacts.filter(e=>e.pilot===id),
+      discharges:discharges.filter(s=>range(s,p)<1500),
       shots:shots.filter(s=>range(s,p)<1800)};
   }
-  return {base,reach,input,tick,snapshot,remove:id=>pilots.delete(id)};
+  function repair(id,emergency=false){
+    const p=pilots.get(id);
+    if(!p || p.repairTime!=null || p.hp>=22 || (p.hp===0)!==emergency) return false;
+    p.repairTime=0;
+    return true;
+  }
+  function advanceRepair(p,dt){
+    if(p?.repairTime==null) return;
+    const before=Math.floor(p.repairTime+1e-8);
+    p.repairTime=Math.min(8,p.repairTime+dt);
+    const after=Math.floor(p.repairTime+1e-8);
+    p.hp=Math.min(22,p.hp+after-before);
+    if(after===8) p.repairTime=null;
+  }
+  return {base,patrolRadius,reach,damageRange,input,tick,snapshot,repair,
+    tickRepair:(id,dt)=>advanceRepair(pilots.get(id),dt),
+    repairTime:id=>pilots.get(id)?.repairTime??null,remove:id=>pilots.delete(id)};
 }
 if(typeof module!=="undefined") module.exports=createBattle;

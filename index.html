@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Loner</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="loops.js"></script>
-  <script defer src="oris.js"></script>
-  <script defer src="rede.js"></script>
-  <script defer src="cargas.js"></script>
-  <script defer src="batalha.js"></script>
-  <script defer src="combate.js"></script>
-  <script defer src="script.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="audio/loops.js"></script>
+  <script defer src="js/oris.js"></script>
+  <script defer src="js/rede.js"></script>
+  <script defer src="js/cargas.js"></script>
+  <script defer src="js/batalha.js"></script>
+  <script defer src="js/combate.js"></script>
+  <script defer src="js/script.js"></script>
 </head>
 <body>
   <canvas aria-label="Universo de Loner"></canvas>
@@ -72,12 +72,14 @@
     <div class="cargoBody">
       <div class="profile">
         <div class="shipName">LONER <em>E90</em></div>
-        <div class="blueprint"><img src="nave-inicial-corrigida.png" alt="Loner E90"></div>
+        <div class="blueprint"><img src="imagens/naves/nave-inicial-corrigida.png" alt="Loner E90"><canvas id="repairPreview" width="360" height="360" hidden></canvas></div>
         <div class="tiers"><div>Mineração <b>Tier E</b></div><div>Batalha <b>Tier E</b></div></div>
         <dl>
           <dt>Piloto</dt><dd id="pilotName"></dd>
           <dt>Estado</dt><dd id="flightStatus"></dd>
           <dt>Velocidade</dt><dd id="cargoSpeed"></dd>
+          <dt>Dano mínimo</dt><dd id="damageMin"></dd>
+          <dt>Dano máximo</dt><dd id="damageMax"></dd>
           <dt>Contrato</dt><dd>Aluguel · Oris</dd>
         </dl>
       </div>
@@ -90,13 +92,17 @@
         <div class="readings">Porão de carga <b id="count"></b></div>
         <div class="capacity"><div id="cargoFill"></div></div>
         <div id="slots"></div>
-        <button id="eatSoup" hidden>Tomar sopa</button>
+        <div id="supplies">
+          <button id="eatSoup" hidden>Tomar sopa</button>
+          <button id="repairHull">R · Usar microrrobôs</button>
+          <span id="hullReadout" role="status"></span>
+        </div>
         <div class="readings"><span id="balance"></span><span>I · Fechar</span></div>
       </div>
     </div>  </dialog>
   <dialog id="radio" aria-labelledby="greeting">
     <figure class="portrait">
-      <img src="luma.png" alt="Luma, droide da nave-mãe">
+      <img src="imagens/personagens/luma.png" alt="Luma, droide da nave-mãe">
       <figcaption><strong>Luma</strong>Controle de missões</figcaption>
     </figure>
     <div class="transmission">
@@ -115,7 +121,7 @@
     <b>◆ &nbsp; Extrair cobre</b>
     <div id="hint"></div>
     <button id="scan" hidden>H · Varredura</button>
-    <button id="mine" hidden>E · Iniciar mineração</button>
+    <button id="mine" hidden>F · Iniciar mineração</button>
   </div>
   <dialog id="laser" aria-labelledby="laserTitle">
     <strong>MINERAÇÃO · TIER E</strong>
@@ -141,10 +147,29 @@
       <div><output>0,000</output> UA/s</div>
       <div class="track"><div></div></div>
     </div>
-    <div class="keys">
+    <div id="skills" role="group" aria-label="Habilidades da nave" hidden>
+      <button id="autoAttack" title="Ataque automático · Tab" aria-label="Ataque automático" aria-keyshortcuts="Tab">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="15" stroke-dasharray="18 5.56" transform="rotate(10 24 24)"/>
+          <path d="M24 2v11m0 22v11M2 24h11m22 0h11"/>
+          <path d="m27 11-12 16h8l-2 10 12-17h-8z" fill="#fff4bc" stroke="none"/>
+        </svg>
+        <span>Tab</span><b></b>
+      </button>
+      <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+      <button id="healSkill" title="Reparar casco · R" aria-label="Reparar casco com microrrobôs" aria-keyshortcuts="R">
+        <img src="imagens/itens/microrrobos.svg" alt="" draggable="false">
+        <span>R</span><b></b><small></small>
+      </button>
+    </div>
+    <div class="flightHelp">
+    <div class="keys" id="flightKeys" hidden>
       <span><kbd>M</kbd>Mapa</span>
       <span><kbd>W</kbd>Acelerar</span><span><kbd>S</kbd>Ré</span>
       <span><kbd>A</kbd><kbd>D</kbd>Virar</span>
+      <span><kbd>Q</kbd><kbd>E</kbd>Lateral</span>
+    </div>
+    <button id="toggleKeys" aria-controls="flightKeys" aria-expanded="false" aria-keyshortcuts="F1" title="Mostrar comandos (F1)">F1</button>
     </div>
   </footer>
 
@@ -153,12 +178,12 @@
       <button class="site" id="shop">Forja</button>
       <button class="site" id="diner">Restaurante</button>
       <button class="site" id="hangar">Hangar</button>
-      <button class="site" id="pump"><img src="bomba.png" alt="" draggable="false">Combustível</button>
+      <button class="site" id="pump"><img src="imagens/itens/bomba.png" alt="" draggable="false">Combustível</button>
       <button class="site" id="cabin">Cabine do Piloto</button>
       <button class="site" id="chest">Baú</button>
       <button class="site" id="fridge">Geladeira</button>
       <button class="site" id="exitCabin">Voltar ao convés</button>
-      <div id="walker"><img src="piloto.png" alt="Piloto" draggable="false"></div>
+      <div id="walker"><img src="imagens/personagens/piloto.png" alt="Piloto" draggable="false"></div>
     </div>
     <div id="walkHint"></div>
   </div>

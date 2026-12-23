@@ -5,7 +5,7 @@ const station = (() => {
   const counter = byId("counter"), actions = counter.querySelector("div");
   const vitals = byId("vitals"), walkHint = byId("walkHint");
   const copperPrice = 25, mealPrice = 10;
-  let credits = 0, fullness = 65, voucher = false;
+  let credits = 100, fullness = 65, voucher = false;
   let px, py, target, nearby;
   const shop = {x:300,y:410,title:"Forja",button:byId("shop")};
   const diner = {x:1260,y:410,title:"Restaurante dos Oris",button:byId("diner")};
@@ -32,7 +32,7 @@ const station = (() => {
   }
   let fuel = 100;
   function burn(distance) {
-    fuel = Math.max(0,fuel-distance/400);
+    fuel = Math.max(0,fuel-distance/1600);
     const gauge = byId("fuel");
     const label = fuel ? "Combustível "+Math.ceil(fuel)+"%" : "0% · Emergência";
     if (gauge.textContent!==label) gauge.textContent = label;
@@ -61,7 +61,7 @@ const station = (() => {
 
   function enter() {
     keys.clear();
-    speed = 0;
+    stopShip();
     px = 768;
     py = 694;
     target = null;
@@ -186,6 +186,11 @@ const station = (() => {
         action("Vender 1 · "+copperPrice+" CR",()=>sell(1),!copper);
         if (copper>1) action("Vender tudo · "+copper*copperPrice+" CR",()=>sell(copper));
       }
+      action("Microrrobôs · +8 de casco · 10 CR",()=>{
+        if(credits<10 || !salvage.addKit()) return;
+        credits-=10;
+        showCounter("Kit no porão. Pressione R em voo para reparar até 8 pontos de casco.");
+      },credits<10 || salvage.used()>=capacity);
     } else if (nearby===diner) {
       info = "Sopa da casa com bebida. Recupera toda a saciedade. Com 20% ou menos, você anda mais devagar.";
       if (!voucher && credits<mealPrice) info += " Venda cobre ou entregue a missão na Forja.";

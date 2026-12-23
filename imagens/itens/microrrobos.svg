@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#fffdf1"/><stop offset=".6" stop-color="#b9d6df"/><stop offset="1" stop-color="#52708f"/>
+    </linearGradient>
+    <g id="bot" stroke="#07152a" stroke-width="4" stroke-linejoin="round">
+      <path d="M-15 1h-16l-7 14m23-9h-9l-5 20M15 1h16l7 14M15 6h9l5 20" fill="none" stroke-width="8"/>
+      <path d="M-15 1h-16l-7 14m23-9h-9l-5 20M15 1h16l7 14M15 6h9l5 20" fill="none" stroke="#ffb15b"/>
+      <path d="M-25-9-14-23h28L25-9V9L13 22h-26L-25 9Z" fill="url(#shell)"/>
+      <rect x="-20" y="-8" width="40" height="17" rx="7" fill="#162a44"/>
+      <path d="M-10-4v8m20-8v8" stroke="#64ffff" stroke-width="6"/>
+      <path d="M-5-16H5M0-21v10" stroke="#ea581c"/>
+    </g>
+  </defs>
+  <use href="#bot" transform="translate(29 23) scale(.68)"/>
+  <use href="#bot" transform="translate(73 33) scale(.65)"/>
+  <use href="#bot" transform="translate(46 64) scale(1.1)"/>
+</svg>

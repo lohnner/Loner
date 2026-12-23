@@ -3,10 +3,10 @@
 const canvas = document.querySelector("canvas");
 const testePiratas = !squad.online && new URLSearchParams(location.search).get("teste")==="piratas";
 const ctx = canvas.getContext("2d");
-const cameraZoom = 0.75;
+const cameraZoom = 0.58;
 const effects = {};
 for (const name of ["torre","pouso","partida","viagem","batalha","mineracao"]) {
-  const sound = new Audio(name+".wav");
+  const sound = new Audio("audio/wav/"+name+".wav");
 
   sound.preload = "auto";
   sound.volume = 0.45;
@@ -66,7 +66,7 @@ function fadeLoop(sound,volume,rate) {
 }
 function mixEffects(frozen) {
   const engine = !frozen && (flight==="launch" && lift>0.25 ||
-    flight==="free" && keys.has("W") && !keys.has("S"));
+    flight==="free" && (keys.has("W")!==keys.has("S") || keys.has("Q")!==keys.has("E")));
   const drilling = laser.open && beam && document.hasFocus();
   fadeLoop(effects.motor,engine ? 0.65 : 0,0.88+Math.min(1,Math.abs(speed)/420)*0.5);
   fadeLoop(effects.laser,drilling ? 0.22+0.32*charge : 0,0.9+temperature/1800);
@@ -86,7 +86,7 @@ addEventListener("blur",()=> {
   fadeLoop(effects.laser,0,1);
 });
 const ship = new Image(), sky = new Image(), carrier = new Image();
-carrier.src = "nave-mae.png";
+carrier.src = "imagens/naves/nave-mae.png";
 const carrierRatio = 14.4;
 const carrierSpan = carrierRatio * 148;
 const home = {x: -682, y: 0};
@@ -94,8 +94,8 @@ const base = document.querySelector("#base");
 const pilot = document.querySelector("#pilot");
 const route = document.querySelector("#route");
 const distance = document.querySelector("#distance");
-ship.src = "nave-inicial-corrigida.png";
-sky.src = "universo.png";
+ship.src = "imagens/naves/nave-inicial-corrigida.png";
+sky.src = "imagens/cenarios/universo.png";
 const meter = document.querySelector("output");
 const bar = document.querySelector(".track div");
 const panel = document.querySelector("section");
@@ -110,7 +110,7 @@ const feedback = document.querySelector("#feedback");
 const needle = document.querySelector("#needle");
 const orePin = document.querySelector("#orePin");
 const rock = new Image();
-rock.src = "asteroides.png";
+rock.src = "imagens/cenarios/asteroides.png";
 // Escala fictícia do mapa. A física continua em coordenadas internas.
 const unitsPerAU = 1000;
 salvage.init();
@@ -210,7 +210,7 @@ function selectMode(value) {
 modeButtons.forEach((button,i)=>button.onclick=()=>selectMode(i+1));
 function explainModes() {
   explainedModes = modeCall = true;
-  speed = turnTime = 0;
+  stopShip();
   keys.clear();
   controls.forEach(el=>el.classList.remove("active"));
   greeting.textContent = "Chegamos ao campo, " + nickname + "!";
@@ -221,8 +221,19 @@ function explainModes() {
 const guideToOre = () => miningAvailable() && !needsDelivery() && !assigned;
 const keys = new Set();
 const controls = [...document.querySelectorAll("kbd")];
+const flightKeys=document.querySelector("#flightKeys");
+const toggleKeys=document.querySelector("#toggleKeys");
+toggleKeys.onclick=()=>{
+  flightKeys.hidden=!flightKeys.hidden;
+  toggleKeys.setAttribute("aria-expanded",String(!flightKeys.hidden));
+  toggleKeys.title=flightKeys.hidden?"Mostrar comandos (F1)":"Recolher comandos (F1)";
+};
 let width, height, stars, paused = false, redraw = true;
 let angle = 0, speed = 0, x = 0, y = 0, time = 0;
+let driftX = 0, driftY = 0;
+function stopShip() {
+  driftX = driftY = speed = turnTime = 0;
+}
 let turnTime = 0;
 let turnDirection = 0;
 const tower = document.querySelector("#tower");
@@ -238,7 +249,7 @@ const nearCarrier = () => Math.hypot(x-home.x,y-home.y) <= 1450;
 const padRange = () => Math.hypot(assigned.x-x,assigned.y-y);
 function beginManeuver(mode) {
   keys.clear();
-  turnTime = speed = 0;
+  stopShip();
   controls.forEach(el => el.classList.remove("active"));
   playSound(mode==="launch" ? "partida" : "pouso");
   motion = {x,y,angle:Math.atan2(Math.sin(angle),Math.cos(angle)),t:0};
@@ -485,6 +496,11 @@ for (const el of controls) {
   el.onlostpointercapture = () => press(el.textContent, false);
 }
 addEventListener("keydown", e => {
+  if(e.key==="F1" && !e.ctrlKey && !e.altKey && !e.metaKey){
+    e.preventDefault();
+    if(!e.repeat && !station.inside() && !document.querySelector("dialog[open]")) toggleKeys.click();
+    return;
+  }
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
   const modeKey = /^(?:Digit|Numpad)([123])$/.exec(e.code);
   if (radio.open) {
@@ -504,6 +520,7 @@ addEventListener("keydown", e => {
   }
   if (station.busy()) return;
   if (e.code === "KeyI" && !mapDialog.open) return toggleCargo();
+  if (e.code === "KeyR" && !paused && !mapDialog.open && (cargo.open || flight==="free")) return salvage.repair();
   if (cargo.open) return;
   if (station.inside()) return station.key(e);
   if (e.code === "KeyM") return toggleMap();
@@ -518,8 +535,8 @@ addEventListener("keydown", e => {
     if (mode===3 && nearBelt()) startScan();
     else contactTower();
   }
-  if (e.code === "KeyE" && !paused && !salvage.openNearby() && canMine()) startMining();
-  if (/^Key[WASD]$/.test(e.code)) press(e.code[3], true);
+  if (e.code === "KeyF" && !paused && !salvage.openNearby() && canMine()) startMining();
+  if (/^Key[WASDQE]$/.test(e.code)) press(e.code[3], true);
 });
 addEventListener("keyup", e => {
   if (e.code==="KeyE") keyCharging=false;
@@ -588,6 +605,50 @@ function drawModeBorder() {
   ctx.restore();
 }
 
+// A rotação só muda a direção dos propulsores. A velocidade fica no referencial do universo.
+function moveShip(dt,thrust,side) {
+  const turn = keys.has("D") - keys.has("A");
+  if (!turn || turn !== turnDirection) turnTime = 0;
+  turnDirection = turn;
+  // Subpassos mantêm as curvas e a frenagem estáveis em quadros longos.
+  while(dt>0) {
+    const h=Math.min(dt,1/60);
+    dt-=h;
+    if(turn) {
+      const ramp=Math.min(1,(turnTime+h/2)/0.32);
+      angle+=turn*(0.75+1.75*ramp)*h;
+      turnTime+=h;
+    }
+    const limit=station.empty()?100:mode===3?130:mode===2?300:420;
+    const forward=thrust>0?limit:thrust*Math.min(limit,180);
+    const lateral=side*Math.min(215,limit*0.75);
+    const norm=Math.max(1,Math.hypot(forward,lateral)/limit);
+    const sin=Math.sin(angle),cos=Math.cos(angle);
+    const tx=(forward*sin+lateral*cos)/norm;
+    const ty=(-forward*cos+lateral*sin)/norm;
+    const dx=tx-driftX,dy=ty-driftY;
+    const gap=Math.hypot(dx,dy);
+    const coasting=!thrust && !side;
+    const braking=tx*driftX+ty*driftY<0;
+    // Corrigir o desvio lateral mais rápido que a aceleração em linha reta.
+    const slip=Math.abs(tx*driftY-ty*driftX)/Math.max(1,Math.hypot(tx,ty));
+    const accel=coasting?140:Math.max(braking?440:230,Math.min(840,slip*2.5));
+    const blend=coasting?1:1-Math.exp(-h/0.42);
+    const step=gap?Math.min(blend,accel*h/gap):0;
+    driftX+=dx*step;
+    driftY+=dy*step;
+    speed=Math.hypot(driftX,driftY);
+    if(station.empty() && speed>limit){
+      driftX*=limit/speed;
+      driftY*=limit/speed;
+      speed=limit;
+    }
+    x+=driftX*h;
+    y+=driftY*h;
+    station.burn(speed*h);
+  }
+}
+
 function fly(dt) {
   time += dt;
   let vx = 0, vy = 0, thrust = 0;
@@ -601,26 +662,10 @@ function fly(dt) {
     }
     thrust = flight === "launch" && lift > 0.3 ? 1 : 0;
   } else {
-    // Toques curtos fazem ajustes finos. Segurar a tecla aumenta o giro.
-    const turn = keys.has("D") - keys.has("A");
-    if (!turn || turn !== turnDirection) turnTime = 0;
-    turnDirection = turn;
-    if (turn) {
-      const ramp = Math.min(1, (turnTime + dt / 2) / 0.32);
-      angle += turn * (0.75 + 1.75 * ramp) * dt;
-      turnTime += dt;
-    }
     thrust = keys.has("W") - keys.has("S");
-    const maxSpeed = station.empty() ? 100 : mode===3 ? 130 : mode===2 ? 300 : 420;
-    const target = thrust > 0 ? maxSpeed : thrust < 0 ? -Math.min(maxSpeed,180) : 0;
-    const step = dt * (!thrust ? 105 : speed * thrust < 0 ? 440 : 230);
-    speed += Math.max(-step, Math.min(step, target - speed));
-    if (station.empty()) speed = Math.max(-maxSpeed,Math.min(maxSpeed,speed));
-    vx = Math.sin(angle) * speed;
-    vy = -Math.cos(angle) * speed;
-    station.burn(Math.abs(speed)*dt);
-    x += vx * dt;
-    y += vy * dt;
+    moveShip(dt,thrust,keys.has("E")-keys.has("Q"));
+    vx = driftX;
+    vy = driftY;
   }
   updateScan(dt);
   updateTower();
@@ -630,7 +675,7 @@ function fly(dt) {
   }
   if (document.hidden) return;
   meter.value = auNumber(Math.round(speed));
-  bar.style.width = Math.min(1, Math.abs(speed) / (speed < 0 ? 180 : 420)) * 100 + "%";
+  bar.style.width = Math.min(1, speed / 420) * 100 + "%";
 
   // O cenário distante se desloca menos que as estrelas próximas.
   const scale = Math.max(width / sky.width, height / sky.height) * 1.07;
@@ -684,6 +729,7 @@ function fly(dt) {
   ctx.shadowBlur = 3 + 12*lift;
   ctx.shadowOffsetY = 3 + 10*lift;
   ctx.drawImage(ship, -0.5, -0.5, 1, 1);
+  combat.drawRobots(ctx);
   ctx.restore();
 }
 
@@ -743,12 +789,14 @@ if (testePiratas) {
   flight = "free";
   lift = 1;
   x = combat.base.x;
-  y = combat.base.y + 460;
+  y = combat.base.y + combat.patrolRadius + 400;
+  for(let i=salvage.kits();i<5;i++) salvage.addKit();
   selectMode(2);
   updateTower();
 }
 radio.oncancel = e => e.preventDefault();
 next.onclick = () => {
+  if (combat.rescue()) return;
   if (modeCall) {
     modeCall = false;
     radio.close();
@@ -999,7 +1047,7 @@ function showHeat() {
 
 function startMining() {
   if (!canMine() || laser.open || salvage.used()>=capacity) return;
-  speed = turnTime = 0;
+  stopShip();
   redraw = true;
   keys.clear();
   controls.forEach(el => el.classList.remove("active"));

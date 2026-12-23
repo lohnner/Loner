@@ -2,6 +2,12 @@ const squad = (() => {
   const epoch=Number(document.documentElement.dataset.room);
   const badge=document.querySelector("#crew");
   let socket,peer,slot=0,connecting=false;
+  let repairReply;
+  function repair(emergency,reply){
+    if(socket?.readyState!==1 || connecting || repairReply) return reply(0);
+    repairReply=reply;
+    socket.send(JSON.stringify({repair:true,emergency}));
+  }
   const samples=[];
   let clockOffset=0,lastSent=-Infinity,blueShip;
   function receive(state){
@@ -53,6 +59,12 @@ const squad = (() => {
     socket.onopen=()=>socket.send(JSON.stringify({name}));
     socket.onmessage=e=>{
       const data=JSON.parse(e.data);
+      if("repairStarted" in data){
+        if(data.fight) combat.receive(data.fight);
+        repairReply?.(data.repairStarted);
+        repairReply=null;
+        return;
+      }
       if(data.fight) return combat.receive(data.fight);
       if(data.join){
         const first=!slot;
@@ -75,6 +87,8 @@ const squad = (() => {
       }
     };
     socket.onclose=e=>{
+      repairReply?.(0);
+      repairReply=null;
       clearTimeout(timer);
       connecting=false;
       peer=null;
@@ -121,6 +135,8 @@ const squad = (() => {
         g.drawImage(ship,0,0,384,384);
       }
       ctx.drawImage(blueShip,-size/2,-size/2,size,size);
+      ctx.scale(size,size);
+      combat.drawRobots(ctx,peer?.repairTime);
       ctx.restore();
     }else{
       ctx.save();ctx.rotate(Math.atan2(dy,dx));
@@ -138,5 +154,5 @@ const squad = (() => {
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
     return seed/4294967296;
   }
-  return {join,draw,publish,random,offset:()=>slot===2?-240:0,peer:()=>peer,online:!!epoch};
+  return {join,draw,publish,repair,random,offset:()=>slot===2?-240:0,peer:()=>peer,online:!!epoch};
 })();

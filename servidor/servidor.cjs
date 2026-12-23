@@ -6,10 +6,10 @@ fs.mkdirSync(dir,{recursive:true});
 const {WebSocketServer}=require(fs.existsSync(path.join(dir,"package","package.json"))?path.join(dir,"package"):"ws");
 const previousRoom=process.env.LONER_ROOM;
 const prefix=/^\/[a-f0-9]{40}\/$/.test(previousRoom) ? previousRoom : "/"+crypto.randomBytes(20).toString("hex")+"/";
-const files=new Set(("index.html style.css loops.js oris.js cargas.js script.js rede.js batalha.js combate.js pirata.png base-pirata.png "+
- "asteroides.png bomba.png cabine.png cargas.png cobre.png luma.png nave-inicial-corrigida.png nave-mae.png oris.png piloto.png universo.png "+
- "torre.wav pouso.wav partida.wav viagem.wav batalha.wav mineracao.wav").split(" "));
-const types={".js":"application/javascript",".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".wav":"audio/wav"};
+const files=new Set(("index.html css/style.css audio/loops.js js/oris.js js/cargas.js js/script.js js/rede.js js/batalha.js js/combate.js imagens/naves/pirata.png imagens/naves/base-pirata.png "+
+ "imagens/cenarios/asteroides.png imagens/itens/bomba.png imagens/cenarios/cabine.png imagens/itens/cargas.png imagens/itens/cobre.png imagens/itens/microrrobos.svg imagens/personagens/luma.png imagens/naves/nave-inicial-corrigida.png imagens/naves/nave-mae.png imagens/cenarios/oris.png imagens/personagens/piloto.png imagens/cenarios/universo.png "+
+ "audio/wav/torre.wav audio/wav/pouso.wav audio/wav/partida.wav audio/wav/viagem.wav audio/wav/batalha.wav audio/wav/mineracao.wav").split(" "));
+const types={".svg":"image/svg+xml",".js":"application/javascript",".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".wav":"audio/wav"};
 const epoch=Date.now();
 const server=http.createServer((req,res)=>{
   res.setHeader("Referrer-Policy","no-referrer");
@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
   const ext=path.extname(file);
   res.setHeader("Content-Type",types[ext]);
   res.setHeader("Cache-Control",[".png",".wav"].includes(ext)?"private,max-age=86400":"no-store");
-  const src=path.join(__dirname,file);
+  const src=path.join(__dirname,"..",file);
   if(file==="index.html") return res.end(fs.readFileSync(src,"utf8").replace("<html ","<html data-room='"+epoch+"' "));
   const stream=fs.createReadStream(src);
   stream.on("error",()=>res.writeHead(404).end());
@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
 });
 const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false});
 const players=new Map();
-const battle=require("./batalha.js")();
+const battle=require("../js/batalha.js")();
 let previous=performance.now();
 setInterval(()=>{
   const now=performance.now(),dt=Math.min(0.2,(now-previous)/1000);
@@ -71,9 +71,15 @@ wss.on("connection",ws=>{
       for(const [other,p] of players) if(other!==ws){send(ws,{peer:p});send(other,{peer:player})}
       return;
     }
+    if(m?.repair===true){
+      const repairStarted=battle.repair(player.id,m.emergency===true);
+      ws.send(JSON.stringify({repairStarted,fight:battle.snapshot(player.id)}));
+      return;
+    }
     if(!Array.isArray(m)||![6,9].includes(m.length)||!m.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)) return;
     player.state=m.slice(0,6);
     if(m.length===9) battle.input(player.id,m);
+    player.repairTime=battle.repairTime(player.id);
     for(const other of players.keys()) if(other!==ws)send(other,{peer:player});
   });
   ws.on("close",()=>{

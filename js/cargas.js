@@ -2,11 +2,18 @@ const salvage = (() => {
   const el = id=>document.getElementById(id);
   const prompt = el("salvage"), panel = el("cachePanel"), slots = el("slots");
   const atlas = new Image();
-  atlas.src = "cargas.png";
+  atlas.src = "imagens/itens/cargas.png";
   const names = ["Industrial","Criogênico","Tático","Quântico","Resgate"];
   const hour = 3600000;
   let expires = Date.now()+hour, current = null, soups = 0;
-  const used = ()=>copper+soups;
+  const kit="Microrrobôs";
+  let robots=2,repairing=false;
+  const used = ()=>copper+soups+robots;
+  function addKit(){
+    if(used()>=capacity) return false;
+    robots++;
+    return true;
+  }
   const roll = max=>1+Math.floor(squad.random()*max);
   function spawn(previous=[]) {
     const sector = 2*Math.PI/names.length;
@@ -20,6 +27,10 @@ const salvage = (() => {
       const kind = roll(3);
       const items = [...Array(kind===2 ? 0 : roll(6)).fill("Cobre"),
                      ...Array(kind===1 ? 0 : roll(3)).fill("Sopa")];
+      if(type===4 || roll(3)===1){
+        if(items.length===9) items.pop();
+        items.push(kit);
+      }
       return {x:cx,y:cy,bearing,type,name,items};
     });
   }
@@ -55,7 +66,7 @@ const salvage = (() => {
     const close = nearby();
     prompt.hidden = !close;
     if (close) {
-      const text = "E · Contêiner "+close.name+(close.items.length ? "" : " · Vazio");
+      const text = "F · Contêiner "+close.name+(close.items.length ? "" : " · Vazio");
       if (prompt.textContent!==text) prompt.textContent = text;
     }
     ctx.save();
@@ -79,7 +90,7 @@ const salvage = (() => {
     try {
       const data = JSON.parse(localStorage.getItem(key));
       if (Array.isArray(data)) items.forEach((_,i)=>{
-        if (foods.has(data[i]) || (!foodOnly && data[i]==="Cobre")) items[i]=data[i];
+        if (foods.has(data[i]) || (!foodOnly && ["Cobre",kit].includes(data[i]))) items[i]=data[i];
       });
     } catch { saved=false; }
     return {storage:key,name,items,foodOnly};
@@ -99,7 +110,7 @@ const salvage = (() => {
     el("cargo").classList.toggle("looting",!!current);
     panel.hidden = !current;
     // Conservar os espaços escolhidos mesmo após vendas, mineração e entrega.
-    const left = {Cobre:copper,Sopa:soups};
+    const left = {Cobre:copper,Sopa:soups,[kit]:robots};
     for (let i=0;i<capacity;i++) {
       const item = layout[i];
       if (left[item]) left[item]--;
@@ -111,9 +122,9 @@ const salvage = (() => {
     render();
   }
   function itemIcon(item) {
-    if (item==="Cobre") {
+    if (item==="Cobre" || item===kit) {
       const img = new Image();
-      img.src="cobre.png";
+      img.src=item===kit?"imagens/itens/microrrobos.svg":"imagens/itens/cobre.png";
       img.alt="";
       img.draggable=false;
       return img;
@@ -124,7 +135,7 @@ const salvage = (() => {
   }
   function transfer(fromShip,index,slot) {
     checkHour();
-    if (!cargo.open || !current || (fromShip && !current.storage)) return;
+    if (repairing || !cargo.open || !current || (fromShip && !current.storage)) return;
     const source=fromShip ? layout : current.items;
     const dest=fromShip ? current.items : layout;
     const item=source[index];
@@ -143,6 +154,7 @@ const salvage = (() => {
     dest[slot]=item;
     const change=fromShip ? -1 : 1;
     if (item==="Cobre") copper+=change;
+    else if(item===kit) robots+=change;
     else soups+=change;
     if (current.storage) saveStorage();
     if (mission==="active") updateObjective();
@@ -159,6 +171,29 @@ const salvage = (() => {
     };
     cell.ondragend=()=>receiver.classList.remove("receiving");
     cell.onclick=()=>transfer(fromShip,index);
+  }
+  function repair(){
+    if(repairing || combat.repairTime()!=null || !robots || !combat.hp() || combat.hp()>=22) return;
+    repairing=true;
+    combat.repair(false,started=>{
+      repairing=false;
+      if(started){
+        robots--;
+        const i=layout.indexOf(kit);
+        if(i>=0) layout[i]=null;
+      }
+      if(cargo.open) render();
+    });
+  }
+  el("repairHull").onclick=repair;
+  function updateRepair(){
+    const elapsed=combat.repairTime(),hp=combat.hp();
+    const busy=elapsed!=null;
+    const button=el("repairHull"),readout=el("hullReadout");
+    const disabled=!robots || hp>=22 || busy || repairing;
+    if(button.disabled!==disabled) button.disabled=disabled;
+    const text="Casco "+hp+"/22 · "+(busy?"Reparo "+Math.floor(elapsed)+"/8 s":hp===22?"Casco intacto":!robots?"Compre na Forja":"+1 por segundo por 8 s");
+    if(readout.textContent!==text) readout.textContent=text;
   }
   function render() {
     slots.replaceChildren();
@@ -180,6 +215,8 @@ const salvage = (() => {
     el("balance").textContent=station.stats()+" · "+(mission==="complete" ? "Trabalho concluído" : "Cobre para a Forja · "+Math.min(copper,jobTarget)+" / "+jobTarget);
     el("eatSoup").hidden=!soups;
     el("eatSoup").textContent="Tomar sopa × "+soups;
+    el("repairHull").textContent="R · Microrrobôs × "+robots;
+    updateRepair();
     if (!current) return;
     const storing=!!current.storage;
     const size=storing ? current.items.length : 9;
@@ -233,5 +270,5 @@ const salvage = (() => {
     slots.classList.remove("receiving");
     grid.classList.remove("receiving");
   });
-  return {init,used,inventory,openNearby,draw,checkHour};
+  return {init,used,inventory,openNearby,draw,checkHour,addKit,repair,updateRepair,kits:()=>robots};
 })();
