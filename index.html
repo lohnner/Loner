@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Loner</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="loops.js"></script>
+  <script defer src="oris.js"></script>
+  <script defer src="rede.js"></script>
+  <script defer src="cargas.js"></script>
+  <script defer src="batalha.js"></script>
+  <script defer src="combate.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <canvas aria-label="Universo de Loner"></canvas>
+  <div id="battleHud" hidden></div>
+  <div id="crew" hidden></div>
+  <header>
+    <h1><svg viewBox="0 0 40 36" aria-hidden="true"><path fill="#ff922f" d="M20 1 38 34 20 25 2 34Z"/><path fill="#101827" d="M20 12 26 26 20 23 14 26Z"/></svg>LONER <small>E90</small></h1>
+    <button id="cargoButton" aria-label="Inventário (I)" title="Inventário (I)">
+      <svg viewBox="0 0 24 24"><path d="M3 7 12 2l9 5v10l-9 5-9-5Zm0 0 9 5 9-5M12 12v10M7 5l9 5"/></svg>
+    </button>
+    <button id="pause" aria-label="Pausar" title="Pausar ou continuar (P)">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+    </button>
+    <button id="full" aria-label="Tela cheia" title="Tela cheia">
+      <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+    </button>
+  </header>
+  <button id="salvage" hidden></button>
+  <button id="tower" hidden></button>
+  <aside role="button" tabindex="0" title="Mapa geral (M)" aria-label="Abrir mapa geral (M)">
+    <svg viewBox="-80 -80 160 160" role="img" aria-label="Sua nave em laranja e a nave-mãe em azul">
+      <defs>
+        <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+          <path d="M20 0H0V20" fill="none" stroke="#98cfff" stroke-opacity=".23"/>
+        </pattern>
+      </defs>
+      <rect width="160" height="160" x="-80" y="-80" fill="url(#grid)"/>
+      <g fill="none" stroke="#91d9ff" stroke-opacity=".35">
+        <circle r="59" stroke-dasharray="2 4"/>
+        <circle r="30"/>
+        <path d="M0 -80v10M0 80v-10M-80 0h10M80 0h-10"/>
+      </g>
+      <path id="route" stroke="#65eaff" stroke-dasharray="3 4" opacity=".7"/>
+      <g id="base">
+        <path d="M0 -9 8 -4V4L0 9 -8 4V-4Z" fill="#053543" stroke="#63f7ff" stroke-width="2"/>
+        <circle r="3" fill="#63f7ff"/>
+      </g>
+      <path id="orePin" visibility="hidden" d="M0 -8 7 0 0 8 -7 0Z" fill="#ffe069" stroke="#402709"/>
+      <path id="pilot" d="M0 -10 8 8 0 4 -8 8Z" fill="#ff932f" stroke="#ffdaac"/>
+    </svg>
+    <div><span>Nave-mãe</span> <span id="distance"></span></div>
+  </aside>
+  <nav id="modes" aria-label="Modos da nave" hidden>
+    <button aria-pressed="true"><b>1</b> Viagem</button>
+    <button aria-pressed="false"><b>2</b> Batalha</button>
+    <button aria-pressed="false"><b>3</b> Mineração</button>
+  </nav>
+  <dialog aria-labelledby="mapTitle">
+    <div class="mapHead">
+      <h2 id="mapTitle">Mapa geral</h2>
+      <button id="closeMap" aria-label="Fechar mapa">×</button>
+    </div>
+    <canvas id="chart" aria-label="Posições da nave do jogador e da nave-mãe"></canvas>
+    <div class="mapInfo"><span id="range"></span><span>M · Fechar</span></div>
+  </dialog>
+  <dialog id="cargo" aria-label="Inventário da Loner E90">
+    <div class="mapHead"><h2>Inventário</h2><button id="closeCargo" aria-label="Fechar inventário">×</button></div>
+    <div class="cargoBody">
+      <div class="profile">
+        <div class="shipName">LONER <em>E90</em></div>
+        <div class="blueprint"><img src="nave-inicial-corrigida.png" alt="Loner E90"></div>
+        <div class="tiers"><div>Mineração <b>Tier E</b></div><div>Batalha <b>Tier E</b></div></div>
+        <dl>
+          <dt>Piloto</dt><dd id="pilotName"></dd>
+          <dt>Estado</dt><dd id="flightStatus"></dd>
+          <dt>Velocidade</dt><dd id="cargoSpeed"></dd>
+          <dt>Contrato</dt><dd>Aluguel · Oris</dd>
+        </dl>
+      </div>
+      <div id="cachePanel" hidden>
+        <div class="readings"><b id="cacheName"></b><span id="remaining"></span></div>
+        <div id="cacheSlots"></div>
+        <p id="lootHint" role="status"></p>
+      </div>
+      <div class="storage">
+        <div class="readings">Porão de carga <b id="count"></b></div>
+        <div class="capacity"><div id="cargoFill"></div></div>
+        <div id="slots"></div>
+        <button id="eatSoup" hidden>Tomar sopa</button>
+        <div class="readings"><span id="balance"></span><span>I · Fechar</span></div>
+      </div>
+    </div>  </dialog>
+  <dialog id="radio" aria-labelledby="greeting">
+    <figure class="portrait">
+      <img src="luma.png" alt="Luma, droide da nave-mãe">
+      <figcaption><strong>Luma</strong>Controle de missões</figcaption>
+    </figure>
+    <div class="transmission">
+      <div class="channel"><span>Frota Oris</span>
+        <svg viewBox="0 0 60 20" aria-hidden="true"><path d="M2 9v2m5-5v8m5-11v14m5-10v6m5-12v18m5-15v12m5-8v4m5-7v10m5-12v14m5-10v6m5-5v4m5-3v2"/></svg>
+      </div>
+      <div class="dialogue">
+      <h2 id="greeting">Boas-vindas à frota dos Oris!</h2>
+      <p id="speech">Que bom que você acordou! Eu sou a Luma. Meu povo, os Oris, encontrou você à deriva. Não lembra quem é? Tudo bem. Pode escolher um apelido. Como posso te chamar?</p>
+      </div>
+      <input id="nick" type="text" placeholder="Seu apelido" aria-label="Apelido do piloto" required maxlength="20" autocomplete="off" autofocus>
+      <button id="next" disabled>Confirmar apelido</button>
+    </div>
+  </dialog>
+  <div id="task" hidden>
+    <b>◆ &nbsp; Extrair cobre</b>
+    <div id="hint"></div>
+    <button id="scan" hidden>H · Varredura</button>
+    <button id="mine" hidden>E · Iniciar mineração</button>
+  </div>
+  <dialog id="laser" aria-labelledby="laserTitle">
+    <strong>MINERAÇÃO · TIER E</strong>
+    <h2 id="laserTitle">Corte térmico</h2>
+    <div id="stock"></div>
+    <canvas id="sample" width="840" height="440"></canvas>
+    <div class="readings"><span>Temperatura da rocha</span><b id="temp"></b></div>
+    <div id="gauge"><div id="zone"></div><div id="needle"></div></div>
+    <div class="readings"><span id="timer"></span><span id="stable"></span></div>
+    <progress id="hold" aria-label="Progresso do corte" max="1" value="0"></progress>
+    <div class="readings"><label for="charge">Potência do laser</label><b id="chargeValue">0%</b></div>
+    <progress id="charge" max="1" value="0"></progress>
+    <p id="feedback" role="status"></p>
+    <p>No círculo, segure E ou o botão do mouse para carregar. Solte e continue seguindo o veio com o mouse. Enquanto houver potência, o laser corta na faixa azul. A 800 °C ou após 30 s, o cobre se perde.</p>
+    <div class="actions">
+      <button id="abort">Voltar</button>
+      <span id="pulse">Laser em espera</span>
+    </div>
+  </dialog>
+  <section hidden><h2>Voo pausado</h2><button id="resume">Continuar</button></section>
+  <footer>
+    <div class="speed">Velocidade
+      <div><output>0,000</output> UA/s</div>
+      <div class="track"><div></div></div>
+    </div>
+    <div class="keys">
+      <span><kbd>M</kbd>Mapa</span>
+      <span><kbd>W</kbd>Acelerar</span><span><kbd>S</kbd>Ré</span>
+      <span><kbd>A</kbd><kbd>D</kbd>Virar</span>
+    </div>
+  </footer>
+
+  <div id="deck" hidden>
+    <div id="hall">
+      <button class="site" id="shop">Forja</button>
+      <button class="site" id="diner">Restaurante</button>
+      <button class="site" id="hangar">Hangar</button>
+      <button class="site" id="pump"><img src="bomba.png" alt="" draggable="false">Combustível</button>
+      <button class="site" id="cabin">Cabine do Piloto</button>
+      <button class="site" id="chest">Baú</button>
+      <button class="site" id="fridge">Geladeira</button>
+      <button class="site" id="exitCabin">Voltar ao convés</button>
+      <div id="walker"><img src="piloto.png" alt="Piloto" draggable="false"></div>
+    </div>
+    <div id="walkHint"></div>
+  </div>
+  <div id="vitals" hidden><b></b><span></span><div><i></i></div><em id="fuel"></em></div>
+  <dialog id="counter">
+    <small>ORIS &nbsp; / &nbsp; NAVE-MÃE</small>
+    <h2></h2><p></p><strong></strong>
+    <div></div>
+    <button id="backDeck">Voltar</button>
+  </dialog>
+</body>
+</html>
+
+
+

@@ -1,0 +1,237 @@
+const salvage = (() => {
+  const el = id=>document.getElementById(id);
+  const prompt = el("salvage"), panel = el("cachePanel"), slots = el("slots");
+  const atlas = new Image();
+  atlas.src = "cargas.png";
+  const names = ["Industrial","Criogênico","Tático","Quântico","Resgate"];
+  const hour = 3600000;
+  let expires = Date.now()+hour, current = null, soups = 0;
+  const used = ()=>copper+soups;
+  const roll = max=>1+Math.floor(squad.random()*max);
+  function spawn(previous=[]) {
+    const sector = 2*Math.PI/names.length;
+    const rotation = previous.length ? previous[0].bearing + sector*(1+squad.random()*3) : squad.random()*2*Math.PI;
+    return names.map((name,type)=>{
+      // 12 a 16 UA da base, com margem para voltar usando um tanque.
+      const bearing = rotation + sector*(type + (squad.random()-0.5)*0.4);
+      const radius = (12+4*squad.random())*unitsPerAU;
+      const cx = home.x + radius*Math.cos(bearing);
+      const cy = home.y + radius*Math.sin(bearing);
+      const kind = roll(3);
+      const items = [...Array(kind===2 ? 0 : roll(6)).fill("Cobre"),
+                     ...Array(kind===1 ? 0 : roll(3)).fill("Sopa")];
+      return {x:cx,y:cy,bearing,type,name,items};
+    });
+  }
+  let boxes = [];
+  function init() { boxes = spawn(); }
+  function checkHour() {
+    const now = Date.now();
+    if (now<expires) return;
+    expires += hour*(1+Math.floor((now-expires)/hour));
+    boxes = spawn(boxes);
+    if (current?.storage) return;
+    if (current && cargo.open) cargo.close();
+    current = null;
+    prompt.hidden = true;
+    redraw = true;
+  }
+  function icon(g,type,cx,cy,size) {
+    if (!atlas.naturalWidth) return;
+    g.drawImage(atlas,type%3*512,Math.floor(type/3)*512,512,512,cx-size/2,cy-size/2,size,size);
+  }
+  function nearby() {
+    return flight==="free" && boxes.find(b=>Math.hypot(b.x-x,b.y-y)<=270);
+  }
+  function openNearby() {
+    checkHour();
+    const box = nearby();
+    if (!box || paused || cargo.open) return false;
+    toggleCargo(box);
+    return true;
+  }
+  prompt.onclick = openNearby;
+  function draw(scale) {
+    const close = nearby();
+    prompt.hidden = !close;
+    if (close) {
+      const text = "E · Contêiner "+close.name+(close.items.length ? "" : " · Vazio");
+      if (prompt.textContent!==text) prompt.textContent = text;
+    }
+    ctx.save();
+    for (const box of boxes) {
+      const cx=(box.x-x)*scale,cy=(box.y-y)*scale;
+      if (Math.abs(cx)>width/2+90 || Math.abs(cy)>height/2+90) continue;
+      ctx.globalAlpha = box.items.length ? 1 : 0.5;
+      icon(ctx,box.type,cx,cy,116*scale);
+    }
+    ctx.restore();
+  }
+
+  const layout = [];
+  const grid = el("cacheSlots");
+  const foods = new Set(["Sopa"]);
+  let saved = true;
+  function storage(key,name,size,foodOnly) {
+    if (testePiratas) key+=".testePiratas";
+    if (squad.online) key+="."+nickname.toLowerCase().normalize("NFC");
+    const items = Array(size).fill(null);
+    try {
+      const data = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(data)) items.forEach((_,i)=>{
+        if (foods.has(data[i]) || (!foodOnly && data[i]==="Cobre")) items[i]=data[i];
+      });
+    } catch { saved=false; }
+    return {storage:key,name,items,foodOnly};
+  }
+  let chest,fridge;
+  function saveStorage() {
+    try {
+      localStorage.setItem(current.storage,JSON.stringify(current.items));
+      saved=true;
+    } catch { saved=false; }
+  }
+  function inventory(box) {
+    chest ??= storage("loner.chest.v1","Baú",25,false);
+    fridge ??= storage("loner.fridge.v1","Geladeira",10,true);
+    current = box==="chest" ? chest : box==="fridge" ? fridge : boxes.includes(box) ? box : null;
+    el("cargo").classList.toggle("storing",!!current?.storage);
+    el("cargo").classList.toggle("looting",!!current);
+    panel.hidden = !current;
+    // Conservar os espaços escolhidos mesmo após vendas, mineração e entrega.
+    const left = {Cobre:copper,Sopa:soups};
+    for (let i=0;i<capacity;i++) {
+      const item = layout[i];
+      if (left[item]) left[item]--;
+      else layout[i] = null;
+    }
+    for (const item of Object.keys(left)) {
+      for (let i=0;i<left[item];i++) layout[layout.indexOf(null)] = item;
+    }
+    render();
+  }
+  function itemIcon(item) {
+    if (item==="Cobre") {
+      const img = new Image();
+      img.src="cobre.png";
+      img.alt="";
+      img.draggable=false;
+      return img;
+    }
+    const bowl = document.createElement("i");
+    bowl.className="soup";
+    return bowl;
+  }
+  function transfer(fromShip,index,slot) {
+    checkHour();
+    if (!cargo.open || !current || (fromShip && !current.storage)) return;
+    const source=fromShip ? layout : current.items;
+    const dest=fromShip ? current.items : layout;
+    const item=source[index];
+    if (!item) return;
+    if (fromShip && current.foodOnly && !foods.has(item)) {
+      el("lootHint").textContent="A geladeira aceita somente alimentos.";
+      return;
+    }
+    if (slot==null || dest[slot]!==null) slot=dest.indexOf(null);
+    if (slot<0) {
+      el("lootHint").textContent=fromShip ? "Sem espaço para guardar." : "Porão cheio.";
+      return;
+    }
+    if (current.storage) source[index]=null;
+    else source.splice(index,1);
+    dest[slot]=item;
+    const change=fromShip ? -1 : 1;
+    if (item==="Cobre") copper+=change;
+    else soups+=change;
+    if (current.storage) saveStorage();
+    if (mission==="active") updateObjective();
+    redraw=true;
+    render();
+  }
+  function draggable(cell,fromShip,index) {
+    const receiver=fromShip ? grid : slots;
+    cell.draggable=true;
+    cell.ondragstart=e=>{
+      e.dataTransfer.setData(fromShip ? "application/x-ship" : "application/x-cache",String(index));
+      e.dataTransfer.effectAllowed="move";
+      receiver.classList.add("receiving");
+    };
+    cell.ondragend=()=>receiver.classList.remove("receiving");
+    cell.onclick=()=>transfer(fromShip,index);
+  }
+  function render() {
+    slots.replaceChildren();
+    layout.forEach((item,index)=>{
+      const cell = document.createElement("div");
+      cell.dataset.slot=index;
+      const number=document.createElement("small");
+      number.textContent=String(index+1).padStart(2,"0");
+      cell.append(number);
+      if (item) {
+        cell.className="loaded";
+        cell.append(itemIcon(item),item);
+        if (current?.storage) draggable(cell,true,index);
+      }
+      slots.append(cell);
+    });
+    el("count").textContent=used()+" / "+capacity+" espaços";
+    el("cargoFill").style.width=used()/capacity*100+"%";
+    el("balance").textContent=station.stats()+" · "+(mission==="complete" ? "Trabalho concluído" : "Cobre para a Forja · "+Math.min(copper,jobTarget)+" / "+jobTarget);
+    el("eatSoup").hidden=!soups;
+    el("eatSoup").textContent="Tomar sopa × "+soups;
+    if (!current) return;
+    const storing=!!current.storage;
+    const size=storing ? current.items.length : 9;
+    const count=current.items.filter(Boolean).length;
+    el("cacheName").textContent=storing ? current.name : "Contêiner "+current.name;
+    el("remaining").textContent=count+" / "+size;
+    el("lootHint").textContent=storing
+      ? (!saved ? "Armazenamento local indisponível. Os itens duram só nesta sessão." :
+         (current.foodOnly ? "Somente alimentos. " : "")+"Clique ou arraste para guardar e retirar.")
+      : !count ? "Contêiner vazio" : used()>=capacity ? "Porão cheio" : "Arraste para o porão ou clique para recolher.";
+    grid.replaceChildren();
+    for (let i=0;i<size;i++) {
+      const item=current.items[i];
+      const cell=document.createElement(item ? "button" : "div");
+      cell.dataset.slot=i;
+      if (item) {
+        cell.append(itemIcon(item),item);
+        cell.disabled=used()>=capacity;
+        if (!cell.disabled) draggable(cell,false,i);
+      }
+      grid.append(cell);
+    }
+  }
+  function receive(receiver,fromShip) {
+    const type=fromShip ? "application/x-ship" : "application/x-cache";
+    receiver.ondragover=e=>{
+      if (current && e.dataTransfer.types.includes(type)) e.preventDefault();
+    };
+    receiver.ondrop=e=>{
+      e.preventDefault();
+      receiver.classList.remove("receiving");
+      const index=e.dataTransfer.getData(type);
+      const dest=e.target.closest("[data-slot]");
+      if (index!=="") transfer(fromShip,Number(index),dest ? Number(dest.dataset.slot) : null);
+    };
+  }
+  receive(slots,false);
+  receive(grid,true);
+  el("eatSoup").onclick=()=>{
+    if (!soups) return;
+    if (!station.eatSoup()) {
+      el("eatSoup").textContent="Saciedade cheia";
+      return;
+    }
+    soups--;
+    layout[layout.indexOf("Sopa")]=null;
+    render();
+  };
+  el("cargo").addEventListener("close",()=>{
+    if (!el("cargo").open) current=null;
+    slots.classList.remove("receiving");
+    grid.classList.remove("receiving");
+  });
+  return {init,used,inventory,openNearby,draw,checkHour};
+})();

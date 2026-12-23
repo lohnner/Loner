@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.env*
+*.dat
+*.mp3
+*.cmd
+Loner.ps1
+AGENTS.md
