@@ -157,6 +157,22 @@ async function browserTest(){
     await p.click("#next");
     await p.click("#companyList button:first-child");
     await p.click("#startCareer");
+    stage="áudio espacial dos outros pilotos";
+    await p.waitForFunction(()=>effects.motor);
+    await p.evaluate(()=>{
+      function pass(dx,dy,vx=440){
+        mixFlybys([{id:71,drawn:{x:x+dx,y:y+dy,vx,vy:0}}]);
+        const voice=nearbyEngines.get(71);
+        return voice && {volume:voice.volume,rate:voice.rate};
+      }
+      const above=pass(0,-250),below=pass(0,250);
+      if(!(above.rate>below.rate && above.volume===below.volume))throw Error("Elevação do motor");
+      if(!(pass(-200,0).rate>pass(200,0).rate))throw Error("Aproximação e afastamento");
+      if(!(pass(0,950).volume<below.volume) || pass(0,1200))throw Error("Distância do motor");
+      pass(50,50);
+      if(pass(50,50,0))throw Error("Motor remoto parado");
+    });
+    stage="início e voo";
     await p.keyboard.press("3");
     assert(await p.evaluate(()=>mode===1 && modeButtons[2].hidden && !fleet.canMine()));
     await p.evaluate(()=>{

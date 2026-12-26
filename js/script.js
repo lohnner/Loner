@@ -78,11 +78,69 @@ function fadeLoop(sound,volume,rate) {
     sound.rate=rate;
   }
 }
+const nearbyEngines=new Map();
+function createFlyby(id){
+  const source=audioContext.createBufferSource(),gain=audioContext.createGain();
+  const tone=audioContext.createBiquadFilter(),space=audioContext.createPanner();
+  const stereo=audioContext.createStereoPanner();
+  source.buffer=effects.motor.source.buffer;
+  source.loop=true;
+  gain.gain.value=0;
+  tone.type="lowpass";
+  tone.Q.value=-3;
+  space.panningModel="HRTF";
+  space.rolloffFactor=0;
+  space.positionZ.value=-120;
+  source.connect(tone).connect(space).connect(stereo).connect(gain).connect(audioContext.destination);
+  source.start(0,((id*.618)%1)*source.buffer.duration);
+  const voice={source,gain,tone,space,stereo,volume:0,rate:1};
+  nearbyEngines.set(id,voice);
+  return voice;
+}
+function mixFlybys(peers){
+  const now=audioContext.currentTime;
+  const audible=[];
+  for(const {id,drawn} of peers){
+    if(!drawn)continue;
+    const {vx=0,vy=0}=drawn;
+    const velocity=Math.hypot(vx,vy);
+    const dx=drawn.x-x,dy=drawn.y-y,d=Math.hypot(dx,dy);
+    if(velocity<8 || d>=1100)continue;
+    const power=Math.min(1,velocity/440);
+    const volume=.68*Math.sqrt(power)*(1-d/1100)**1.35;
+    const approach=((driftX-vx)*dx+(driftY-vy)*dy)/Math.max(100,d);
+    // No Canvas, Y cresce para baixo. No áudio espacial, cresce para cima.
+    const elevation=-dy/Math.hypot(dy,160);
+    const rate=.93+.29*power+.14*elevation+.16*Math.tanh(approach/400);
+    audible.push({id,dx,dy,volume,rate,elevation});
+  }
+  // Limita o custo do áudio 3D e o volume combinado em grupos grandes.
+  audible.sort((a,b)=>b.volume-a.volume);
+  const loudest=audible.slice(0,4);
+  const level=Math.max(1,Math.hypot(...loudest.map(v=>v.volume))/.72);
+  for(const {id,dx,dy,volume,rate,elevation} of loudest){
+    const voice=nearbyEngines.get(id)||createFlyby(id);
+    voice.space.positionX.setTargetAtTime(dx,now,.035);
+    voice.space.positionY.setTargetAtTime(-dy,now,.035);
+    voice.stereo.pan.setTargetAtTime(.48*dx/Math.hypot(dx,dy,120),now,.035);
+    voice.tone.frequency.setTargetAtTime(3700*2**(elevation*1.6),now,.05);
+    fadeLoop(voice,volume/level,rate);
+  }
+  for(const [id,voice] of nearbyEngines){
+    if(loudest.some(v=>v.id===id))continue;
+    fadeLoop(voice,0,1);
+    voice.source.stop(now+.15);
+    nearbyEngines.delete(id);
+  }
+}
 function mixEffects(frozen) {
   const engine = !frozen && (flight==="launch" && lift>0.25 ||
     flight==="free" && (keys.has("W")!==keys.has("S") || keys.has("Q")!==keys.has("E")));
   const drilling = laser.open && beam && document.hasFocus();
   fadeLoop(effects.motor,engine ? 0.65 : 0,0.88+Math.min(1,Math.abs(speed)/fleet.limit(1))*0.5);
+  const listening=squad.online && !frozen && flight==="free" && !document.hidden &&
+    document.hasFocus() && audioContext.state==="running" && effects.motor;
+  if(listening || nearbyEngines.size)mixFlybys(listening?squad.peers():[]);
   fadeLoop(effects.laser,drilling ? 0.22+0.32*charge : 0,0.9+temperature/1800);
   for (const name of oneShots) {
     const sound = effects[name];
@@ -97,6 +155,7 @@ function mixEffects(frozen) {
   }
 }
 addEventListener("blur",()=> {
+  if(nearbyEngines.size)mixFlybys([]);
   fadeLoop(effects.motor,0,1);
   fadeLoop(effects.laser,0,1);
 });

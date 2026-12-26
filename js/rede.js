@@ -73,6 +73,10 @@ const squad = (() => {
     view.y+=(p.y+(q.y-p.y)*u-view.y)*blend;
     view.a+=shortAngle(a-view.a)*blend;
     view.l=p.l+(q.l-p.l)*Math.min(1,u);
+    // A velocidade do motor acompanha o trecho exibido, não o instante de chegada do pacote.
+    const velocity=1000*(1-coast/80)/(q.t-p.t);
+    view.vx=(q.x-p.x)*velocity;
+    view.vy=(q.y-p.y)*velocity;
     return peer.drawn=view;
   }
   function status(msg){
