@@ -11,35 +11,56 @@ const squad = (() => {
     socket.send(JSON.stringify({repair:true,emergency}));
   }
   let lastSent=-Infinity;
-  function receive(peer,state){
+  function receive(peer,state,now=performance.now()){
     const samples=peer.samples;
     if(!state || state[4]) { samples.length=0; return; }
-    const now=performance.now();
-    // Clientes antigos enviavam 0 ou 1 no último campo.
     const [x,y,a,l,,stamp]=state;
-    const t=stamp>1 ? stamp : now;
+    const t=stamp??now;
     const prev=samples.at(-1);
-    if(prev?.t===t)return;
-    if(!prev || t<=prev.t || t-prev.t>450 || Math.hypot(x-prev.x,y-prev.y)>400){
+    if(prev && t<=prev.t && prev.t-t<45000000)return;
+    if(!prev || t<prev.t || t-prev.t>550 || Math.hypot(x-prev.x,y-prev.y)>400){
       samples.length=0;
       peer.clockOffset=now-t;
+      peer.jitter=0;
+      peer.drawn=null;
     }else{
-      // Usar a menor latência observada para não reproduzir atrasos de pacotes.
-      peer.clockOffset=Math.min(peer.clockOffset+0.01,now-t);
+      // Mede o atraso extra de cada piloto, inclusive quando chegam pacotes em lote.
+      const dt=now-peer.arrival;
+      peer.clockOffset=Math.min(peer.clockOffset+dt*.001,now-t);
+      const late=Math.max(now-t-peer.clockOffset,dt-55);
+      peer.jitter=Math.max(peer.jitter*Math.exp(-dt/5000),Math.min(180,late));
     }
+    peer.arrival=now;
     samples.push({x,y,a,l,t});
-    if(samples.length>16) samples.shift();
+    if(samples.length>24)samples.shift();
   }
-  function pose(now,{samples,clockOffset}){
-    // Dois intervalos de margem para interpolar entre posições reais.
-    const t=now-clockOffset-70;
+  const shortAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  function pose(now,peer){
+    const {samples,clockOffset,drawn}=peer;
+    const dt=now-peer.lastFrame;
+    peer.lastFrame=now;
+    // A margem aumenta com a instabilidade. Ajuste gradual evita saltos e recuos.
+    const target=now-clockOffset-90-peer.jitter*.6;
+    if(!drawn || dt>350)peer.playTime=target;
+    else{
+      const error=target-(peer.playTime+dt);
+      peer.playTime+=dt*(1+Math.max(-.09,Math.min(.12,error/400)));
+    }
+    const t=peer.playTime=Math.min(peer.playTime,samples.at(-1).t+160);
     while(samples.length>2 && samples[1].t<=t) samples.shift();
     const [p,q]=samples;
-    if(!q || t<=p.t) return p;
-    const u=(Math.min(t,q.t+35)-p.t)/(q.t-p.t);
-    const angleDelta=Math.atan2(Math.sin(q.a-p.a),Math.cos(q.a-p.a));
-    return {x:p.x+(q.x-p.x)*u,y:p.y+(q.y-p.y)*u,a:p.a+angleDelta*u,
-      l:p.l+(q.l-p.l)*Math.min(1,u)};
+    if(!q || t<=p.t)return peer.drawn={...p};
+    // Na falta de uma amostra, mantém o rumo brevemente e desacelera até parar.
+    const coast=Math.max(0,t-q.t-80);
+    const u=(t-coast*coast/160-p.t)/(q.t-p.t);
+    const a=p.a+shortAngle(q.a-p.a)*u;
+    const view=drawn || {...p};
+    const blend=drawn?1-Math.exp(-dt/26):1;
+    view.x+=(p.x+(q.x-p.x)*u-view.x)*blend;
+    view.y+=(p.y+(q.y-p.y)*u-view.y)*blend;
+    view.a+=shortAngle(a-view.a)*blend;
+    view.l=p.l+(q.l-p.l)*Math.min(1,u);
+    return peer.drawn=view;
   }
   function status(msg){
     badge.hidden=false;
@@ -80,6 +101,7 @@ const squad = (() => {
         }
       }
       if(data.peers){
+        const now=performance.now();
         const present=new Set();
         for(const update of data.peers){
           if(update.id===slot)continue;
@@ -87,7 +109,7 @@ const squad = (() => {
           const peer=pilots.get(update.id)||{samples:[],clockOffset:0};
           Object.assign(peer,update);
           pilots.set(peer.id,peer);
-          receive(peer,update.state);
+          receive(peer,update.state,now);
         }
         for(const id of pilots.keys())if(!present.has(id))pilots.delete(id);
         const msg=(pilots.size+1)+"/"+limit+" · Online";
@@ -122,7 +144,7 @@ const squad = (() => {
     addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
   }
   function publish(now){
-    if(!slot || connecting || now-lastSent<40 || socket.readyState!==1 || socket.bufferedAmount>1024) return;
+    if(!slot || connecting || now-lastSent<30 || socket.readyState!==1 || socket.bufferedAmount>1024) return;
     lastSent=now;
     socket.send(JSON.stringify(combat.input(now)));
   }

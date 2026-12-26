@@ -93,6 +93,41 @@ function basic(){
   battle.tick(51);
   assert.deepEqual(battle.snapshot(1).wrecks[0],before);
   assert.equal(battle.snapshot(1).pirates[0].hp,12);
+  stage="interpolação das naves remotas";
+  testRemoteFlight();
+}
+function testRemoteFlight(){
+  let now=0,position;
+  const socket={},noop=()=>{},sprite={};
+  const ctx={save:noop,restore:noop,drawImage:noop,scale:noop,strokeText:noop,fillText:noop,
+    rotate:noop,translate(x){position=x}};
+  const room=require("node:vm").runInNewContext(fs.readFileSync("js/rede.js","utf8")+"\nsquad",{
+    location:new URL("http://127.0.0.1:8789/"),URL,WebSocket:class{constructor(){return socket}},
+    document:{documentElement:{dataset:{room:"1"}},querySelector:()=>({}),createElement:()=>({getContext:()=>ctx})},
+    addEventListener:noop,setTimeout:noop,clearTimeout:noop,next:{click:noop},performance:{now:()=>now},
+    fleet:{model:()=>({image:sprite})},combat:{drawRobots:noop},ctx,x:0,y:0,width:20000,height:900
+  });
+  room.join("Observador");
+  socket.onmessage({data:'{"join":1,"pad":0,"capacity":16}'});
+  const send=state=>socket.onmessage({data:JSON.stringify({peers:[{id:2,name:"Piloto",state}]})});
+  // Posições a 20 Hz com rajadas de atraso de 180 ms e renderização a 60 Hz.
+  let stamp=0,previous;
+  for(let frame=0;frame<720;frame++){
+    now=frame*1000/60;
+    while(stamp<=now){
+      if(stamp%1700>=600 && stamp%1700<780 && now%1700<780)break;
+      send([stamp*.4,0,0,1,0,stamp+200]);
+      stamp+=50;
+    }
+    room.draw(1);
+    if(frame>60)assert(position>previous && position-previous<10,"Nave parou ou saltou durante a travessia");
+    previous=position;
+  }
+  send([0,0,0,0,1,stamp+200]);
+  position=null;room.draw(1);
+  assert.equal(position,null);
+  send([10,0,0,1,0,stamp+250]);room.draw(1);
+  assert.equal(position,10);
 }
 async function browserTest(){
   stage="iniciar navegador";
