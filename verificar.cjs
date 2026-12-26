@@ -97,15 +97,16 @@ function basic(){
   testRemoteFlight();
 }
 function testRemoteFlight(){
-  let now=0,position;
+  let now=0,position,rendered;
   const socket={},noop=()=>{},sprite={};
-  const ctx={save:noop,restore:noop,drawImage:noop,scale:noop,strokeText:noop,fillText:noop,
+  const ctx={save:noop,restore:noop,drawImage(){rendered=true},scale:noop,strokeText:noop,fillText:noop,
+    beginPath:noop,moveTo:noop,lineTo:noop,fill:noop,
     rotate:noop,translate(x){position=x}};
   const room=require("node:vm").runInNewContext(fs.readFileSync("js/rede.js","utf8")+"\nsquad",{
     location:new URL("http://127.0.0.1:8789/"),URL,WebSocket:class{constructor(){return socket}},
     document:{documentElement:{dataset:{room:"1"}},querySelector:()=>({}),createElement:()=>({getContext:()=>ctx})},
-    addEventListener:noop,setTimeout:noop,clearTimeout:noop,next:{click:noop},performance:{now:()=>now},
-    fleet:{model:()=>({image:sprite})},combat:{drawRobots:noop},ctx,x:0,y:0,width:20000,height:900
+    addEventListener:noop,setTimeout:noop,setInterval:noop,clearTimeout:noop,next:{click:noop},performance:{now:()=>now},
+    fleet:{model:()=>({image:sprite})},combat:{drawRobots:noop},formatRange:String,ctx,x:0,y:0,width:20000,height:900
   });
   room.join("Observador");
   socket.onmessage({data:'{"join":1,"pad":0,"capacity":16}'});
@@ -128,6 +129,16 @@ function testRemoteFlight(){
   assert.equal(position,null);
   send([10,0,0,1,0,stamp+250]);room.draw(1);
   assert.equal(position,10);
+  for(const [dx,dy,angle,visible] of [
+    [0,-410,0,true],[0,-510,0,true],[0,510,0,true],[10060,0,0,true],[-10060,0,0,true],
+    [0,-540,Math.PI/4,true],[0,-530,0,false],[10080,0,0,false]
+  ]){
+    send([0,0,0,0,1,stamp]);
+    send([dx,dy,angle,1,0,stamp+=50]);
+    rendered=false;
+    room.draw(1);
+    assert.equal(rendered,visible,"Recorte da nave na borda "+dx+","+dy);
+  }
 }
 async function browserTest(){
   stage="iniciar navegador";

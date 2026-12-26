@@ -4,6 +4,19 @@ const squad = (() => {
   const badge=document.querySelector("#crew");
   const pilots=new Map(),sprites=new Map();
   let socket,slot=0,pad=0,limit=16,connecting=false,leaving=false;
+  let ping=null,bestEcho=Infinity,lastEcho;
+  async function measurePing(){
+    const link=socket;
+    if(!slot || connecting || link?.readyState!==1)return;
+    // O WebSocket local devolve a marca de tempo do próprio piloto a cada atualização.
+    const echo=bestEcho;
+    bestEcho=Infinity;
+    const rtt=link.roundTrip?await link.roundTrip().catch(()=>null):null;
+    if(link===socket && link.readyState===1){
+      const ms=rtt??echo;
+      ping=Number.isFinite(ms)?Math.round(ms):null;
+    }
+  }
   let repairReply;
   function repair(emergency,reply){
     if(socket?.readyState!==1 || connecting || repairReply) return reply(0);
@@ -104,7 +117,14 @@ const squad = (() => {
         const now=performance.now();
         const present=new Set();
         for(const update of data.peers){
-          if(update.id===slot)continue;
+          if(update.id===slot){
+            const stamp=update.state?.[5];
+            if(stamp!=null && stamp!==lastEcho){
+              lastEcho=stamp;
+              bestEcho=Math.min(bestEcho,(now-stamp+90000000)%90000000);
+            }
+            continue;
+          }
           present.add(update.id);
           const peer=pilots.get(update.id)||{samples:[],clockOffset:0};
           Object.assign(peer,update);
@@ -123,6 +143,7 @@ const squad = (() => {
       clearTimeout(timer);
       connecting=false;
       pilots.clear();
+      ping=null;bestEcho=Infinity;lastEcho=undefined;
       if(leaving)return;
       if(!slot){
         nick.disabled=false;
@@ -138,6 +159,7 @@ const squad = (() => {
     };
   }
   if(epoch){
+    setInterval(measurePing,2000);
     document.querySelector("#speech").textContent="Teste multiplayer sem salvamento. Escolha um apelido público. Ao sair ou recarregar, seu progresso será reiniciado.";
     document.querySelector("#next").textContent="Entrar na sala · 16 pilotos";
     addEventListener("pagehide",()=>{leaving=true;socket?.close()});
@@ -157,11 +179,14 @@ const squad = (() => {
     const dx=(tx-x)*scale,dy=(ty-y)*scale;
     const model=fleet.model(peer?.model ?? Number(!!peer?.scraper));
     const size=148*scale*(model.scale || 1)*(0.78+0.22*l);
-    const edge=Math.max(1,Math.abs(dx)/Math.max(1,width/2-104),Math.abs(dy)/Math.max(1,height/2-110));
+    // Deixe o canvas recortar a nave até que o último canto do sprite saia da tela.
+    const extent=size*.5*(Math.abs(Math.cos(a))+Math.abs(Math.sin(a)));
+    const outside=Math.abs(dx)>width/2+extent || Math.abs(dy)>height/2+extent;
+    const edge=outside?Math.max(Math.abs(dx)/Math.max(1,width/2-104),Math.abs(dy)/Math.max(1,height/2-110)):1;
     ctx.save();
     ctx.translate(dx/edge,dy/edge);
     ctx.fillStyle="#74f8ff";
-    if(edge===1){
+    if(!outside){
       ctx.save();
       ctx.rotate(a);
       const sprite=model.image;
@@ -183,8 +208,8 @@ const squad = (() => {
       ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-6,-7);ctx.lineTo(-6,7);ctx.fill();ctx.restore();
     }
     ctx.font="bold 14px Arial";ctx.textAlign="center";ctx.lineWidth=4;ctx.strokeStyle="#061623";
-    const label=peer.name+(edge>1?" · "+formatRange(Math.hypot(tx-x,ty-y)):"");
-    const dyLabel=edge>1?24:-size*0.6;
+    const label=peer.name+(outside?" · "+formatRange(Math.hypot(tx-x,ty-y)):"");
+    const dyLabel=outside?24:-size*0.6;
     ctx.strokeText(label,0,dyLabel);ctx.fillText(label,0,dyLabel);
     ctx.restore();
   }
@@ -197,7 +222,7 @@ const squad = (() => {
   function burst(data){
     if(socket?.readyState===1 && !connecting)socket.send(JSON.stringify(data));
   }
-  return {join,draw,publish,burst,repair,random,offset:()=>pad*135,pad:()=>pad,peers:()=>[...pilots.values()].filter(p=>p.state && !p.state[4]),online:!!epoch};
+  return {join,draw,publish,burst,repair,random,ping:()=>ping,offset:()=>pad*135,pad:()=>pad,peers:()=>[...pilots.values()].filter(p=>p.state && !p.state[4]),online:!!epoch};
 })();
 
 // A sala de teste não grava o progresso do piloto no navegador nem no servidor.

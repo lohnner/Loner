@@ -8,6 +8,15 @@ function gameConnection(){
   const socket={
     readyState:0,
     get bufferedAmount(){return link?.dataChannel?.bufferedAmount||0},
+    async roundTrip(){
+      const stats=await link.peerConnection.getStats();
+      for(const entry of stats.values()){
+        if(entry.type!=="transport" || !entry.selectedCandidatePairId)continue;
+        const pair=stats.get(entry.selectedCandidatePairId);
+        if(Number.isFinite(pair?.currentRoundTripTime))return pair.currentRoundTripTime*1000;
+      }
+      return null;
+    },
     send(data){if(link?.open)link.send(data)},
     close(reason=""){
       if(socket.readyState===3)return;

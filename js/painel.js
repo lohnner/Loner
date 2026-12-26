@@ -167,6 +167,12 @@ const bridgeUI=(()=>{
     frames++;
     if(now-last<900)return;
     text("frameRate",Math.round((frames-1)*1000/(now-last))+" FPS");
+    if(squad.online){
+      const ping=squad.ping();
+      el("ping").hidden=false;
+      text("ping","Ping "+(ping??"–")+" ms");
+      el("ping").style.color=ping==null?"#9eb8ce":ping<90?"#87eeb6":ping<170?"#ffcc78":"#ff9087";
+    }
     frames=0;last=now;
   }
   layout();
