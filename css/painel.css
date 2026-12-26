@@ -1,0 +1,191 @@
+#bridge,#frameRate,#panels { display:none }
+#locationName,#bridge #deckRadar,#deckOrders,#deckActions { display:none }
+@media(min-width:980px) and (min-height:610px){
+  body #panels { display:grid }
+}
+.cockpit {
+  --rail:clamp(214px,18.5vw,310px); --top:46px; --bottom:clamp(96px,15vh,165px);
+  --rim:#394e61; --amber:#ffbe6b; --ice:#83deff;
+  background:#04090f;
+}
+.cockpit #universe {
+  inset:var(--top) var(--rail) var(--bottom);
+  width:calc(100% - var(--rail)*2); height:calc(100% - var(--top) - var(--bottom));
+}
+.cockpit.aboard #deck {
+  inset:var(--top) var(--rail) var(--bottom);
+  container-type:size;
+  overflow:hidden;
+}
+.cockpit #hall { width:min(100cqw,150cqh); container-type:inline-size }
+.cockpit #hall .site {
+  max-width:30%; white-space:normal; padding:clamp(4px,.8cqw,9px) clamp(5px,1.1cqw,13px);
+  font-size:clamp(10px,1.38cqw,15px); line-height:1.15; border-radius:6px;
+}
+.cockpit #hall :is(#toSorting,#fromSorting,#fridge) { max-width:17% }
+.cockpit #pump img { height:8cqw }
+.cockpit #walkHint { font-size:clamp(10px,1.4cqw,14px); padding:5px 9px }
+.cockpit.aboard h1 { visibility:visible }
+.cockpit.aboard #frameRate { margin-right:6px }
+.cockpit.aboard #locationName {
+  display:block; position:absolute; left:var(--rail); font:bold 14px 'Segoe UI',sans-serif; color:var(--amber)
+}
+.cockpit.aboard #bridge #deckRadar {
+  display:block; width:calc(100% - 14px); height:auto; aspect-ratio:3/2;
+  margin:7px auto 2px; overflow:hidden; padding:0; background:#081520;
+}
+#deckRadar span { display:block; position:relative; width:100%; height:100%; background:center/cover }
+#deckRadar i {
+  position:absolute; width:10px; height:10px; border-radius:50%;
+  transform:translate(-50%,-50%); background:#ffe275; border:2px solid white; box-shadow:0 0 0 2px #1b3142,0 0 10px #ffd36b
+}
+.cockpit.aboard #deckOrders { display:block; padding:10px; font-size:12px; line-height:1.55 }
+.cockpit.aboard #deckActions { display:grid; gap:4px; padding:7px; grid-template-columns:repeat(2,1fr) }
+#bridge #deckActions button { height:auto; min-height:30px; padding:4px; font-size:11px }
+#deckActions button:last-child:nth-child(odd) { grid-column:1/-1 }
+.cockpit.aboard #speedMount { display:none }
+.cockpit.aboard #skillMount { display:none }
+.cockpit #bridge { display:block; font:13px/1.35 'Segoe UI',sans-serif; color:#dfebf4; font-variant-numeric:tabular-nums }
+.cockpit header {
+  inset:0 0 auto; height:var(--top); padding:0 10px; gap:6px;
+  background:linear-gradient(#213140,#0c151f 80%,#101d2a); border-bottom:1px solid #496174;
+  box-shadow:inset 0 1px #66839850;
+}
+.cockpit h1 { font-size:20px; letter-spacing:4px; gap:10px }
+.cockpit h1 svg { width:29px; filter:drop-shadow(0 0 6px #ff9b3633) }
+.cockpit header button,.cockpit #toggleKeys,.cockpit #modes button {
+  border-radius:4px; background:linear-gradient(#283b4c,#111d2a); border:1px solid #40576a;
+  box-shadow:inset 0 1px #ffffff12,0 1px 2px #02060c; color:#c7d9e6; height:32px; width:34px
+}
+.cockpit header button:hover,.cockpit #modes button:hover,.cockpit #toggleKeys:hover,
+#bridge button:hover:not(:disabled) { color:white; background:#264056; border-color:#80d7ff }
+.cockpit #panels,.cockpit #cargoButton { color:var(--amber) }
+.cockpit #modes:not([hidden]) { inset:7px auto auto var(--rail); display:flex; gap:5px; z-index:2 }
+.cockpit #modes button { width:auto; min-width:102px }
+.cockpit #modes button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:#122e3e }
+.cockpit #frameRate { display:block; color:#87eeb6; margin-right:50px; font:12px Consolas,monospace }
+.cockpit #crew:not([hidden]) { top:calc(var(--top) + 7px); font-size:11px }
+.cockpit footer { inset:0 0 auto auto; z-index:2 }
+.cockpit .flightHelp { position:fixed; top:7px; right:170px }
+.cockpit #flightKeys { position:fixed; top:calc(var(--top) + 8px); left:50%; transform:translateX(-50%); padding:9px; border:1px solid var(--rim); border-radius:6px; background:#071423f5; font-size:12px; gap:12px }
+.cockpit #flightKeys span { white-space:nowrap }
+.cockpit .rail {
+  position:fixed; top:var(--top); bottom:0; width:var(--rail); padding:5px;
+  display:flex; flex-direction:column; gap:5px; overflow:auto; scrollbar-width:thin;
+  background:repeating-linear-gradient(125deg,#ffffff02 0 1px,transparent 1px 4px),#0d151d;
+  scrollbar-color:#405469 #101c27;
+}
+#portSide { left:0; border-right:1px solid #4a5965 }
+#starboard { right:0; border-left:1px solid #4a5965 }
+#bridge .module {
+  flex:none; border:1px solid var(--rim); border-radius:4px;
+  box-shadow:0 1px 3px #000b,inset 0 0 0 1px #03070d; background:linear-gradient(130deg,#162433,#0a121b);
+}
+#bridge h3,.logTabs {
+  display:flex; align-items:center; gap:7px; font:bold 13px 'Segoe UI',sans-serif;
+  background:linear-gradient(#2a3c4b,#18242f); border-bottom:1px solid #40576a;
+  box-shadow:inset 0 1px #ffffff12; text-shadow:0 1px 2px black;
+  padding:0 9px; margin:0; height:29px; white-space:nowrap;
+}
+#bridge h3 i { font:16px 'Segoe UI Symbol',sans-serif; color:var(--amber) }
+#bridge small { font:12px Consolas,monospace; color:var(--ice); margin-left:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#bridge button { font:bold 12px 'Segoe UI',sans-serif; width:auto; height:26px; border-radius:3px; background:linear-gradient(#263949,#15202b); border-color:#394d60 }
+#bridge button:disabled { opacity:.55; cursor:default }
+#radarMount { padding:6px 7px 0 }
+#bridge aside { position:static; width:100% }
+#bridge aside svg {
+  margin:auto; max-height:33vh; border:1px solid #345674; border-radius:2px;
+  background:radial-gradient(ellipse at 80% 25%,#16335288,transparent 65%),radial-gradient(#73d8ff4d .7px,transparent 1px) 0 0/23px 31px,#040d18;
+  box-shadow:inset 0 0 28px #0b436877;
+}
+#bridge aside div { font:600 12px 'Segoe UI',sans-serif; margin:4px 0; gap:4px }
+#bridge #distance { white-space:nowrap }
+#bridge #pilot { filter:drop-shadow(0 0 3px #ff8a1e) }
+.mapTools { display:grid; grid-template-columns:29px 1fr 29px; gap:4px; padding:3px 7px 7px }
+#xpRows { padding:4px 10px 8px }
+#xpRows>div { display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:3px 6px; margin-top:6px; font-size:12px }
+#xpRows strong { font-weight:600 }
+#xpRows b { color:var(--xp); font-size:11px }
+#xpRows span { text-align:right; color:#afc3d5; font-size:10px; white-space:nowrap }
+#xpRows progress { appearance:none; grid-column:1/-1; width:100%; height:4px; border:none; background:#2b4054 }
+#xpRows progress::-webkit-progress-bar { background:#2b4054 }
+#xpRows progress::-webkit-progress-value { background:var(--xp) }
+#xpRows progress::-moz-progress-bar { background:var(--xp) }
+#bridge .orders { flex:1 0 auto; min-height:90px }
+#bridge #task { position:static; padding:9px; border:none; background:none; font-size:12px; line-height:1.45; overflow-wrap:anywhere }
+#bridge #task b { display:block; color:var(--amber); font-size:13px; margin-bottom:5px }
+#bridge #hint { color:#b9d6e7; white-space:pre-line }
+#bridge #task button { width:100%; margin-top:5px }
+#meters { padding:8px 10px; display:flex; flex-direction:column; gap:5px }
+#meters>div:first-child,#meters #vitals div { position:relative; width:100%; height:18px; background:#050c14; border:1px solid #364656; border-radius:2px; overflow:hidden }
+#meters>div:first-child { display:flex; align-items:center; justify-content:space-between; padding:0 5px; font:bold 11px 'Segoe UI',sans-serif; text-shadow:0 1px 3px black }
+#meters>div:first-child i { position:absolute; inset:0; background:linear-gradient(#eb6164,#a72b41) }
+#meters>div:first-child :is(span,b) { position:relative }
+#meters #vitals:not([hidden]) { position:static; width:100%; padding:0; border:none; background:none; box-shadow:none; display:grid; grid-template-columns:1fr; gap:5px; font-size:11px }
+#meters #vitals b { grid-row:3; font-size:14px; font-weight:bold; color:#ffcb6d; text-align:right; padding-top:3px }
+#meters #vitals b:before { content:'Créditos'; float:left; color:#c8d6df; font-size:12px }
+#meters #vitals em,#meters #vitals span { z-index:1; padding-left:6px; color:white; text-shadow:0 1px 2px #000 }
+#meters #vitals em,#meters #vitals div:first-of-type { grid-area:1/1 }
+#meters #vitals span,#meters #vitals div:last-of-type { grid-area:2/1 }
+#meters #fuelFill { background:linear-gradient(#248ace,#164586) }
+#meters #satietyFill { background:linear-gradient(#d09231,#865114) }
+#meters .hungry #satietyFill,#meters #fuel.low+div i { background:#bf4135 }
+.shipView { display:grid; grid-template-columns:50% auto; align-items:center; padding:7px 10px; gap:6px; background:radial-gradient(circle at 25% 48%,#1a405c,transparent 58%),#08111b }
+#shipArt { width:100%; height:clamp(75px,14vh,165px); object-fit:contain; filter:drop-shadow(0 4px 5px #000b) }
+#shipSpecs { display:grid; gap:5px; font-size:11px; color:#98b2c8 }
+#shipSpecs b { color:white; display:block; font-size:12px }
+#speedMount { padding:6px 10px 9px; border-top:1px solid #233a4b }
+#speedMount .speed { font-size:10px; letter-spacing:.7px; display:grid; grid-template-columns:auto auto; align-items:center; justify-content:space-between }
+#speedMount output { font-size:16px; letter-spacing:0 }
+#speedMount .track { grid-column:1/-1; width:100%; margin-top:3px }
+#quickSlots { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:8px }
+#bridge #quickSlots button { aspect-ratio:1; height:auto; width:100%; padding:2px; position:relative; background:linear-gradient(140deg,#060c13,#122131); box-shadow:inset 0 0 4px black }
+#bridge #quickSlots button:hover { border-color:var(--amber); background:#263d50 }
+#quickSlots button[draggable=true] { cursor:grab }
+#quickSlots img,#quickSlots i { width:87%; max-height:100%; object-fit:contain; pointer-events:none }
+#quickSlots b { position:absolute; right:1px; bottom:0; color:#fff5bf; background:#071424cf; font-size:11px }
+#bridge #openHold { width:calc(100% - 16px); margin:0 8px 8px; color:#ffcc83 }
+#pods { margin:0 8px 6px; font-size:12px; color:var(--ice) }
+#bridge .actions { margin-top:auto }
+#sessionPanel>div { display:flex; justify-content:space-between; padding:5px 10px; font-size:12px; color:#bbd0dd }
+#earnedXP { color:#ffcc78 }
+#netCredits { color:#8ce7c4 }
+#bridge #skills:not([hidden]) { --slot:1fr; position:static; transform:none; width:100%; border:0; border-radius:0; gap:4px; padding:9px; background:none; box-shadow:none }
+#bridge #skills button,#bridge #skills i { width:100%; height:auto; aspect-ratio:1; border-radius:4px }
+#bridge #skills span,#bridge #skills small { font-size:10px; padding:1px 2px; line-height:13px }
+#bridge #skills b { font-size:16px }
+#bridge #skills button:disabled { opacity:.85 }
+#flightLog { position:fixed; bottom:0; left:var(--rail); right:var(--rail); height:var(--bottom); display:grid; grid-template-rows:29px 1fr }
+.logTabs { gap:3px; padding:0 5px }
+#bridge .logTabs button { background:transparent; color:#9fb9ce; border:0; border-radius:0; padding:0 12px; height:28px }
+#bridge .logTabs button[aria-pressed=true] { background:#0c1622; color:#ffd287; box-shadow:inset 0 2px var(--amber) }
+#events { overflow-y:auto; padding:4px 10px; color:#b0d9eb; font:12px/1.55 Consolas,monospace; background:#060e17; scrollbar-color:#39526a #101c27; scrollbar-width:thin }
+#events time { color:#70879c; margin-right:10px }
+.event1 { color:#ffcd75 }
+.event2 { color:#ff9087 }
+.cockpit #battleHud:not([hidden]),.cockpit #tower:not([hidden]) { top:auto; bottom:calc(var(--bottom) + 12px); max-width:54vw }
+.cockpit #salvage:not([hidden]),.cockpit #wreckAction:not([hidden]) { top:59% }
+.cockpit section:not([hidden]) { z-index:4 }
+@media(max-height:740px){
+  #bridge h3 { height:25px }
+  #xpRows>div { margin-top:4px }
+  #shipArt { height:78px }
+  #shipSpecs { display:flex; flex-direction:column; gap:2px }
+  #shipSpecs span:last-child { display:none }
+  #meters { padding:5px 8px }
+  #quickSlots { padding:5px }
+  #bridge #skills:not([hidden]) { padding:6px }
+}
+@media(max-width:1240px){
+  .cockpit h1 { font-size:16px; letter-spacing:2px }
+  .cockpit #modes button { min-width:88px; gap:5px; padding:0 6px }
+}
+@media(max-height:680px),(min-aspect-ratio:19/10){
+  #quickSlots { grid-template-columns:repeat(5,minmax(0,5.55vh)); justify-content:center; padding:4px }
+  #bridge #quickSlots button { width:100% }
+  #bridge #skills:not([hidden]) { --slot:min(5.6vh,18%); justify-content:center; padding:5px }
+  #bridge h3 { height:23px }
+  #shipArt { height:62px }
+  #speedMount { padding:3px 8px 5px }
+  #bridge #openHold { margin-bottom:4px; height:23px }
+}

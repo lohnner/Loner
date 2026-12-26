@@ -21,6 +21,19 @@ body { margin:0; overflow:hidden; background:#030614; color:white; font:14px Ari
 .storage { padding:clamp(16px,3vw,32px); align-self:center }
 .storage .readings:first-child { font-size:16px; font-weight:bold }
 .storage .readings:last-child { color:#acc8df }
+#levels { display:grid; grid-template-columns:1fr 1fr; gap:12px 20px; margin:16px 0; padding:14px 0; border-block:1px solid #304760 }
+#levels div { display:grid; grid-template-columns:auto auto 1fr; gap:5px 7px; align-items:center; font-size:12px }
+#levels div:first-child { grid-column:1/-1; font-size:14px }
+#levels b { color:var(--xp); white-space:nowrap }
+#levels span { text-align:right; font:11px 'Segoe UI',sans-serif; color:#c2d6ea; font-variant-numeric:tabular-nums }
+#levels progress { appearance:none; grid-column:1/-1; width:100%; height:5px; border:0; border-radius:4px; overflow:hidden; background:#253c53 }
+#levels progress::-webkit-progress-bar { background:#253c53 }
+#levels progress::-webkit-progress-value { background:var(--xp) }
+#levels progress::-moz-progress-bar { background:var(--xp) }
+.looting #levels { display:none }
+@media(max-width:520px){ #levels { grid-template-columns:1fr } }
+#xpNotice { position:fixed; inset:6vh 0 auto; margin:0 auto; max-width:92vw; padding:10px 20px; border:1px solid #52c5eb; border-radius:9px; background:#06182af2; color:#abedff; text-align:center; font:bold 14px/1.6 'Segoe UI',sans-serif; white-space:pre-line; pointer-events:none }
+#xpNotice.levelUp { color:#ffe5a1; border-color:#ffbc54; box-shadow:0 0 24px #f9a72c44 }
 .capacity { height:6px; border-radius:3px; background:#223952; margin:14px 0 22px; mask:repeating-linear-gradient(90deg,black 0 calc(10% - 3px),transparent calc(10% - 3px) 10%) }
 #cargoFill { height:100%; background:#68edff }
 @media(max-width:760px) {
@@ -53,33 +66,32 @@ body { margin:0; overflow:hidden; background:#030614; color:white; font:14px Ari
 #task b { color:#ffe069 }
 #mine { touch-action:none; margin-top:6px; background:#ffe069 }
 #mine[hidden] { display:none }
-#laser { width:min(94vw,490px); padding:clamp(16px,3vw,28px); text-align:center }
-#laser strong { color:#70efff; letter-spacing:2px; font-size:11px }
-#laser h2 { margin:8px 0 }
-#sample { width:100%; height:min(28vh,222px); object-fit:contain; margin:10px 0; border-radius:8px; background:radial-gradient(ellipse,#183249,#030b16 76%); touch-action:none }
-#stock,#laser p { color:#c6d5ea; line-height:1.4; font-size:13px }
+#laser { width:min(94vw,calc((100dvh - 174px)*1.26),940px); border:0; background:transparent; text-align:center }
+.cutPanel { position:relative; border:1px solid #528095; border-radius:14px; background:radial-gradient(ellipse at 50% 42%,#1b4058,#040d1a 72%); overflow:hidden }
+#sample { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; -webkit-touch-callout:none }
+#abort { position:absolute; right:10px; top:10px; width:32px; height:32px; border-radius:50% }
+#abort:disabled { visibility:hidden }
+#feedback:not([hidden]),#cutResult:not([hidden]) { display:grid; place-items:center; padding:8px 12px; background:#061829; border:1px solid #46889e; border-radius:10px; color:#cbfbff; font:bold 15px/1.35 'Segoe UI',sans-serif }
+#feedback:not([hidden]) { margin-top:8px; height:78px }
+#cutResult { position:fixed; top:22%; left:50%; transform:translateX(-50%); pointer-events:none }
 .readings { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; font-size:13px }
 .readings b { color:#80f5ff }
-#hold { width:100%; margin:8px 0 12px; accent-color:#ff993c }
-#sample { cursor:crosshair; -webkit-touch-callout:none }
-#laser #feedback { min-height:2.8em; display:grid; place-items:center }
-#hold { accent-color:#54e6ef; height:8px; display:block }
-#charge { width:100%; display:block; height:12px; margin:6px 0; accent-color:#ff9637 }
-#chargeValue { color:#ffb46a }
-#gauge { position:relative; height:18px; background:linear-gradient(90deg,#224269,#335775 56%,#fa952f 75%,#c62a26); border-radius:4px; margin:10px 0 18px }
-#zone { left:56.25%; width:18.75% }
-#zone,#needle { position:absolute; height:100%; background:#0ebacb; border-inline:2px solid #87ffff }
-#needle { top:-5px; height:28px; border:none; width:4px; margin-left:-2px; background:white; box-shadow:0 0 8px white }
-#laser #feedback { color:#ffe069; font-weight:bold; margin:8px 0 }
-#laser button:disabled { opacity:.6; cursor:default }
-@media(max-height:550px) {
-  #laser { padding:12px 18px }
-  #laser h2,#laser p { margin:5px 0 }
-  #sample { height:16vh }
+#laser progress { height:7px; width:78%; border:0; appearance:none }
+#laser progress::-webkit-progress-bar { background:#24364b }
+#laser progress::-webkit-progress-value { background:var(--bar) }
+#laser progress::-moz-progress-bar { background:var(--bar) }
+#laser #timer { position:absolute; top:0; left:0; width:100%; --bar:#75c4ea }
+#timer.urgent { --bar:#ff5744 }
+#gauge { position:relative; height:15px; background:linear-gradient(90deg,#224269,#335775 56%,#fa952f 75%,#c62a26); border-radius:5px; margin:0 11% 12px }
+#zone { position:absolute; height:100%; width:25%; background:#0ebacb; border-inline:2px solid #87ffff }
+#needle { position:absolute; top:-4px; height:23px; width:4px; margin-left:-2px; background:white; box-shadow:0 0 8px white }
+#gauge.ready #zone { background:#1fb98d; box-shadow:0 0 14px #29f8bd77 }
+@media(max-height:480px) and (orientation:landscape) {
+  #laser { width:min(94vw,calc((100dvh - 92px)*1.26 + 210px)) }
+  #laser[open]:has(#feedback:not([hidden])) { display:flex; align-items:center; gap:10px }
+  #feedback:not([hidden]) { flex:0 0 200px; height:auto }
+  .cutPanel { width:min(100%,calc((100dvh - 92px)*1.26)); margin:auto }
 }
-.actions { display:flex; gap:12px }
-.actions button { width:auto; padding:0 14px }
-#pulse { flex:1; display:grid; place-items:center; border-radius:7px; color:#ffbc78; background:#38291e; font-weight:bold }
 @media(max-width:600px),(max-height:460px) {
   #task { top:auto; bottom:calc(5vh + 86px); font-size:12px }
 }
@@ -103,6 +115,21 @@ aside div { display:flex; justify-content:space-between; margin-top:7px; color:#
 #modes button { --accent:#76efff; width:max(118px,var(--map)); height:35px; display:flex; gap:9px; padding:0 9px; background:#041124ed; color:#c5d1df; font:bold 12px Arial }
 #modes button:nth-child(2) { --accent:#ff8676 }
 #modes button:nth-child(3) { --accent:#ffd268 }
+#modes button[hidden] { display:none }
+#companies { width:min(960px,95vw); padding:clamp(14px,3vw,32px); color:#f5faff; background:linear-gradient(140deg,#132e48,#050e1d 70%); border-color:#446585; font:16px/1.4 "Segoe UI",sans-serif }
+#companies small { color:#8beeff; font-weight:700; letter-spacing:2px }
+#companies h2 { margin:6px 0; font-size:clamp(22px,3vw,32px) }
+#companies p { color:#c3d7e8; margin:0 0 20px }
+#companyList { display:grid; grid-template-columns:repeat(4,1fr); gap:12px }
+#companyList button { display:flex; flex-direction:column; height:auto; width:100%; gap:5px; padding:15px 5px; color:#f5faff; font-size:17px; background:radial-gradient(ellipse at 50% 30%,var(--tint),#081422 70%); border:1px solid #425776 }
+#companyList img { height:clamp(88px,23vh,196px); width:95%; object-fit:contain; margin-bottom:6px; filter:drop-shadow(0 6px 7px #0009) }
+#companyList span { color:#bbcfdf; font-size:13px }
+#companyList strong { color:#ffe4a1; font-size:14px }
+#companyList button:is(:hover,[aria-pressed=true]) { border-color:#ffbf63; box-shadow:inset 0 0 0 1px #ffbf63 }
+#startCareer { margin:18px auto 0; display:block; width:min(100%,340px); background:#ffbc60; color:#111e30; font-weight:bold }
+#startCareer:disabled { opacity:.6 }
+#continueCareer:not([hidden]) { display:block; margin:10px auto 0; color:#8beeff }
+@media(max-width:700px){#companyList {grid-template-columns:1fr 1fr; gap:7px} #companyList img {height:13vh} #companyList button {padding:8px 3px; font-size:15px}}
 #modes button b { width:21px; line-height:21px; border-radius:4px; background:#ffffff16 }
 #modes button:hover,#modes button[aria-pressed=true] { color:var(--accent); border-color:var(--accent) }
 #modes button[aria-pressed=true] b { background:var(--accent); color:#071324 }
@@ -283,6 +310,68 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 }
 
 /* Cabine do Piloto */
+#dailyHint { color:#ffb777 }
+#patrolHint { color:#93c7ff }
+#scrapHint { color:#9ff2b0 }
+#freightHint { color:#ffb4bf }
+#freightReceipt { position:absolute; top:16%; left:50%; transform:translateX(-50%); background:#270b18f2; color:#fff5dc; border:1px solid #ffbd90; border-radius:10px; padding:10px 18px; text-align:center; font-weight:bold; pointer-events:none }
+#hall.inFreight { background-image:url(../imagens/cenarios/rota-sul-portas.png) }
+#hall.inFreight.sorting { background-image:url(../imagens/cenarios/rota-sul-cargas.png) }
+#hall:not(.inFreight) :is(#toSorting,#cargoDoor),
+#hall:not(.sorting) :is(#cargoClerk,#fromSorting),
+#hall.sorting :is(#toSorting,#dispatch,#freighters,#freightParts,#hangar),
+#hall.crossing .site { display:none }
+#toSorting { left:91%; top:71% }
+#fromSorting { left:9%; top:74% }
+#hall.inFreight :is(#toSorting,#fromSorting) { max-width:17%; font-size:clamp(9px,1.3vw,14px); padding:5px 8px }
+#cargoClerk { left:50%; top:32% }
+#cargoDoor {
+  position:absolute; left:89.95%; top:46.3%; width:7.1%; height:18.4%;
+  display:flex; overflow:hidden; clip-path:polygon(18% 0,82% 0,100% 12%,100% 88%,82% 100%,18% 100%,0 88%,0 12%);
+}
+#cargoDoor i {
+  width:50%; height:100%; border:2px solid #221f29; position:relative;
+  background:linear-gradient(90deg,#252732,#8991a0 8%,#454956 14%,#6f7482 78%,#b0abba 85%,#34303d 91%);
+  transition:transform .48s cubic-bezier(.65,0,.3,1);
+}
+#cargoDoor i::before {
+  content:""; position:absolute; inset:6% 14%; clip-path:polygon(23% 0,100% 0,100% 100%,23% 100%,0 90%,0 10%);
+  background:linear-gradient(#282a38,#636477 4%,#4b505e 41%,#282332 42%,#741930 44%,#451428 56%,#1d1d26 58%,#575a6c 60%,#30333f 98%,#bcb6ba);
+}
+#cargoDoor i::after { content:""; position:absolute; left:30%; right:14%; top:49%; height:2%; background:#98ffff; box-shadow:0 0 6px 2px #00cfff }
+#cargoDoor i+i { transform:scaleX(-1) }
+#hall.sorting #cargoDoor { left:0; top:48.5%; width:6%; height:18.5%; clip-path:polygon(0 0,78% 0,100% 15%,100% 85%,78% 100%,0 100%) }
+#hall.crossing #cargoDoor { z-index:1 }
+#hall.doorOpen #cargoDoor i { transform:translateX(-102%) }
+#hall.doorOpen #cargoDoor i+i { transform:translateX(102%) scaleX(-1) }
+#counter .lootButton { height:auto; min-height:42px; padding:10px; white-space:normal }
+#smallCargo { margin:0 0 14px }
+#smallCargo > div+div { display:flex; gap:8px; margin-top:7px }
+#smallCargo span { flex:1; padding:10px 4px 10px 38px; background:#111f30 url(../imagens/itens/carga-perdida.svg) 5px center/28px no-repeat; border:1px dashed #647e95; border-radius:6px; font-size:13px; opacity:.62 }
+#smallCargo .filled { color:#bffaff; background-color:#15344a; border:1px solid #60dafa; opacity:1 }
+#hall.inFreight .site { background:#390d1bf5; border-color:#fb9e9a; color:#fff1d6; max-width:31%; white-space:normal }
+#hall.inFreight .site:is(:hover,.near) { color:white; background:#aa2242; border-color:#fff }
+#hall.inScrap { background-image:url(../imagens/cenarios/raspagem.png) }
+#hall.inPolice { background-image:url(../imagens/cenarios/policia.png) }
+#hall.inForge { background-image:url(../imagens/cenarios/vesta-conves.png) }
+#hall:is(.inForge,.inPolice,.inScrap,.inFreight) :is(#shop,#diner,#pump,#cabin),
+#hall:not(.inForge,.inPolice,.inScrap,.inFreight) #dispatch,
+#hall:not(.inFreight) :is(#freighters,#freightParts),
+#hall:not(.inScrap) :is(#scrapShips,#scrapUpgrades),
+#hall:not(.inPolice) :is(#fighters,#armory),
+#hall:not(.inForge) :is(#miningUpgrades,#miningShips) { display:none }
+#hall.inForge .site { max-width:31%; white-space:normal }
+#miningShips,#fighters,#scrapShips,#freighters { left:18% }
+#dispatch { left:50% }
+#miningUpgrades,#armory,#scrapUpgrades,#freightParts { left:82% }
+#hall.inScrap .site { color:#dcffdd; border-color:#88d69c; background:#051c17ef }
+#hall.inScrap .site:is(:hover,.near) { background:#ffcc4d; color:#12291e }
+#hall.inPolice .site { color:#cce6ff; border-color:#7bbaff }
+#hall.inPolice .site:is(:hover,.near) { background:#265dd3; color:white }
+@media(max-width:560px) {
+  #hall:is(.inForge,.inPolice,.inScrap,.inFreight) .site { font-size:clamp(8px,2.3vw,12px); padding:5px }
+  #hall.inScrap .site { max-width:31%; white-space:normal }
+}
 #hall.inCabin { background-image:url(../imagens/cenarios/cabine.png) }
 #hall.inCabin :is(#shop,#diner,#hangar,#pump,#cabin),
 #hall:not(.inCabin) :is(#chest,#fridge,#exitCabin) { display:none }
@@ -337,6 +426,9 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 }
 #skills i::after { content:""; position:absolute; inset:41%; border:1px solid #263d55; transform:rotate(45deg) }
 #skills #autoAttack { color:#ffba79; background:radial-gradient(#d34425,#601a23 75%); border-color:#ef7958 }
+#skills #burstSkill { color:#e0fcff; background:radial-gradient(#14aadd,#143078 75%); border-color:#5adbff }
+#skills #burstSkill svg { filter:drop-shadow(0 0 3px #60edff) }
+#skills #burstSkill[hidden],#skills #burstSkill:not([hidden])+i { display:none }
 #skills #healSkill { background:radial-gradient(#1d947b,#083236 75%); border-color:#65d9b0 }
 #skills svg,#skills img { width:76%; height:76%; pointer-events:none }
 #skills img { margin-top:4% }
@@ -378,4 +470,54 @@ body:has(#tower:not([hidden])) #battleHud { display:none }
   #skills:not([hidden]) { left:54% }
   #battleHud:not([hidden]) { display:none }
   #flightKeys:not([hidden]) { bottom:52px }
+}
+
+/* Garra R1 */
+.stackCount { position:absolute; top:3px; right:3px; background:#061523ed; padding:2px 4px; color:#ffdf94; font:700 11px 'Segoe UI',sans-serif; border-radius:4px; pointer-events:none }
+#wreckAction:not([hidden]) { position:fixed; top:65%; left:50%; transform:translateX(-50%); background:#0a1c1aef; width:max-content; max-width:94vw; padding:0 18px; border:1px solid #ffcf69; color:#ffe6a2; font-weight:700; z-index:2 }
+#wreckAction[hidden],#rentShip[hidden],body.aboard #wreckAction:not([hidden]) { display:none }
+#dealer,#strip { color:#edf9ec; background:#0a1717; border:1px solid #587b71; box-shadow:0 20px 80px #000b; font-family:'Segoe UI',sans-serif }
+.salvageHead { display:flex; align-items:center; gap:14px; background:#102825; padding:9px 16px; border-bottom:1px solid #33504b }
+.salvageHead b { color:#a7edc0; letter-spacing:2px; font-size:12px; margin-right:auto }
+.salvageHead span { font-weight:700; color:#ffcd62 }
+.salvageHead button { width:32px; height:32px; font-size:21px }
+#strip { width:min(94vw,max(260px,100dvh - 198px),760px) }
+#stripStage { position:relative; overflow:hidden; background:linear-gradient(#9affd108 1px,transparent 1px),linear-gradient(90deg,#9affd108 1px,transparent 1px),radial-gradient(#1a3938,#020a10); background-size:6% 6%,6% 6%,100% 100% }
+#frameHull { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#strip::backdrop { backdrop-filter:none; background:#010613dc }
+#stripCanvas { position:relative; display:block; width:100%; height:auto; cursor:crosshair; touch-action:none }
+#stripFx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.stripAim { position:absolute; top:0; left:0; pointer-events:none; will-change:transform }
+#stripHeat { accent-color:#6fefdc }
+#strip.hot #stripHeat { accent-color:#ff7844 }
+#strip.locked :is(.stripFoot label,.stripFoot span) { color:#ff936e }
+.stripFoot label { font-weight:600; color:#a1e7df; font-variant-numeric:tabular-nums }
+.stripFoot output { font:inherit; color:inherit }
+.stripFoot { display:grid; grid-template-columns:112px 1fr; gap:6px 16px; align-items:center; padding:12px 18px; border-top:1px solid #33504b }
+.stripFoot strong { color:#ffda77 }
+.stripFoot progress { width:100%; accent-color:#ffcb55; height:10px }
+.stripFoot span { grid-column:1/-1; color:#b4ccc6; font-size:13px }
+#dealer { width:min(95vw,920px) }
+.catalog { display:grid; grid-template-columns:150px 1fr 280px }
+.models { display:flex; flex-direction:column; gap:12px; padding:16px 12px; background:#071111 }
+.models button { width:100%; height:auto; padding:12px 6px; gap:7px; background:#11221f; font-weight:bold; color:#bbd2ca }
+.models button[aria-pressed=true],.models button:hover { border-color:#ffc750; color:#ffda70; background:#2c3022 }
+.models img { width:75%; max-height:88px; object-fit:contain }
+.shipStage { display:grid; place-items:center; padding:7%; background:repeating-radial-gradient(circle,#71efaf20 0 1px,transparent 2px 66px),radial-gradient(circle,#254f47,#081213 75%) }
+.shipStage img { width:100%; max-height:52vh; object-fit:contain; filter:drop-shadow(0 15px 15px #000b) }
+.specs { padding:24px; border-left:1px solid #37504a }
+.specs small { font-weight:bold; letter-spacing:2px; color:#ffcb52 }
+.specs h2 { margin:4px 0; font-size:30px }
+.specs p,#shipNote { color:#b0c8bf; font-size:13px; line-height:1.45 }
+.specs dl { display:grid; grid-template-columns:1fr auto; gap:7px; margin:18px 0; padding:14px 0; border-block:1px solid #314945 }
+.specs dd { font-weight:bold; margin:0; text-align:right; color:#a4efc2 }
+.specs button { width:100%; font-weight:700; margin-bottom:8px }
+#buyShip { background:#ffd065; color:#16211a }
+#buyShip:disabled { opacity:.55; cursor:default }
+@media(max-width:750px) {
+ .catalog { grid-template-columns:30% 70% }
+ .models img { height:42px }
+ .specs { grid-column:1/-1; padding:14px }
+ .specs dl { grid-template-columns:1fr auto 1fr auto; margin:8px 0; gap:5px 10px }
+ .shipStage img { max-height:25vh }
 }

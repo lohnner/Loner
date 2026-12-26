@@ -1,13 +1,13 @@
 # Loner E90
 
-[Jogar no navegador](https://lohnner.github.io/Loner/) · [Testar a batalha](https://lohnner.github.io/Loner/?teste=piratas)
+[Entrar no teste multiplayer](https://lohnner.github.io/Loner/)
 
-Aceite a missão da Luma, explore o cinturão de cobre e proteja os mineradores da patrulha pirata.
+Escolha a primeira empresa, viaje na Loner E90 e retire as naves iniciais gratuitamente nos estaleiros. Até 16 pilotos podem explorar o universo juntos enquanto o anfitrião estiver online. Use um apelido público. A sala não salva o progresso após sair ou recarregar.
 
 ## Controles
 
 - W e S controlam a propulsão. A e D giram a nave. Q e E deslocam a nave de lado.
-- 1 ativa viagem, 2 ativa batalha e 3 ativa mineração.
+- 1 ativa viagem, 2 ativa batalha e 3 ativa a especialidade da nave. Na Sentinela P1, V ativa viagem e 1 dispara a rajada tripla.
 - Tab seleciona o pirata mais próximo em batalha. Os dois lados disparam a cada três segundos. O dano causado aparece em amarelo e o recebido em vermelho. Selecione outro alvo após cada abate.
 - R ativa microrrobôs por 8 segundos. Eles reparam 1 ponto de casco por segundo, até o limite de 22. Há kits na Forja e nos contêineres espaciais.
 - H chama a torre ou faz a varredura no cinturão. F abre contêineres ou inicia a mineração. E interage a pé e carrega o laser de mineração.
@@ -16,7 +16,7 @@ Aceite a missão da Luma, explore o cinturão de cobre e proteja os mineradores 
 
 ## Jogar localmente
 
-Abra index.html para jogar sozinho. Para dois pilotos no mesmo computador, instale o Node.js com npm, execute `npm install` e `npm start` na pasta do projeto e abra o endereço do terminal em duas janelas. Use apelidos diferentes.
+Abra index.html para jogar sozinho. Para multiplayer local, instale o Node.js com npm, execute `npm install` e `npm start` na pasta do projeto e abra o endereço do terminal em janelas com apelidos diferentes.
 
 O GitHub Pages oferece o modo solo. A sala para dois pilotos usa um servidor WebSocket local.
 

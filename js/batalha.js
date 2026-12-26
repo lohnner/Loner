@@ -3,7 +3,8 @@ function createBattle() {
   const base={x:5000,y:-9520};
   const cooldown=3, reach=1100;
   const damageRange={min:2,max:6};
-  const pilots=new Map(),shots=[],bursts=[],impacts=[],discharges=[];
+  const blastDuration=1.4;
+  const pilots=new Map(),shots=[],bursts=[],impacts=[],discharges=[],wrecks=[];
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
   const range=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const turn=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -27,29 +28,47 @@ function createBattle() {
     const [x,y,a,,,stamp,active,selected,quest]=data;
     let p=pilots.get(id);
     if(!p){
-      p={id,x,y,vx:0,vy:0,hp:22,kills:0,cool:0,hit:0,stamp,losses:0};
+      p={id,x,y,vx:0,vy:0,kills:0,baseKills:0,cool:0,burstDelay:0,stamp,losses:0,hulls:[]};
       pilots.set(id,p);
     }
+    // Loner, Garra própria, Vesta, Rota Sul, Garra emprestada e Sentinela.
+    p.hullId=[1,2,3,4,5].includes(data[9])?data[9]:0;
+    p.hull=p.hulls[p.hullId]??={hp:22,hit:-Infinity,repairTime:null};
     const dt=(stamp-p.stamp)/1000;
     if(dt>0){
-      p.vx=clamp((x-p.x)/dt,-420,420);
-      p.vy=clamp((y-p.y)/dt,-420,420);
+      const limit=p.hullId===3?520:440;
+      p.vx=clamp((x-p.x)/dt,-limit,limit);
+      p.vy=clamp((y-p.y)/dt,-limit,limit);
     }
     Object.assign(p,{x,y,a,stamp,active:!!active,quest:!!quest,updated:clock});
     if(!active) p.vx=p.vy=0;
     p.selected=selected;
+    // A emboscada pertence à missão individual, separada da órbita da base.
+    const [gx,gy]=data.length>=12?data.slice(10):[];
+    const requestBurst=data.length===11 || data.length===13 ? data[data.length-1] : 0;
+    if(!Number.isFinite(gx) || !Number.isFinite(gy))p.guard=null;
+    else if(p.guard?.center.x!==gx || p.guard.center.y!==gy){
+      p.guard={...fighter(3),center:{x:gx,y:gy},x:gx+230,y:gy,a:Math.PI};
+    }
+    const target=selected===3?p.guard:pirates[selected];
+    if(requestBurst===1 && p.active && p.hullId===5 && p.hull.hp && p.burstDelay<=0 && target?.hp && range(p,target)<=reach){
+      p.burstDelay=60;
+      p.volley={target,left:3,wait:0};
+    }
   }
-  function shoot(origin,target,speed,owner){
+  function shoot(origin,target,speed,owner,rapid=false){
     const a=Math.atan2(target.x-origin.x,origin.y-target.y);
     const dx=Math.sin(a),dy=-Math.cos(a),r=owner?60:43;
     shots.push({id:++serial,x:origin.x+dx*r,y:origin.y+dy*r,
-      vx:dx*speed,vy:dy*speed,owner,life:2.6,speed,target:owner?target.i:target.id});
+      vx:dx*speed,vy:dy*speed,owner,life:2.6,speed,target:owner?target.i:target.id,
+      personal:origin.center?target.id:target.center?owner:0,rapid});
     // O disparo pode atingir o alvo antes do próximo envio da sala.
-    discharges.push({id:serial,x:origin.x,y:origin.y,owner,time:clock});
-    origin.cool=cooldown;
+    discharges.push({id:serial,x:origin.x,y:origin.y,owner,time:clock,personal:shots[shots.length-1].personal});
+    if(!rapid)origin.cool=cooldown;
   }
   function steer(b,targets,dt){
     if(!b.hp){
+      if(b.center)return;
       b.respawn-=dt;
       if(b.respawn<=0) Object.assign(b,fighter(b.i));
       return;
@@ -57,15 +76,17 @@ function createBattle() {
     b.cool-=dt;
     b.flash=Math.max(0,b.flash-dt);
     // Cada caça detecta por conta própria e só persegue dentro do setor.
+    const center=b.center || base;
     const target=targets.filter(p=>{
       const detection=p.id===b.enemy ? 1200 : p.selected===b.i ? reach : 780;
-      return p.hp>0 && range(p,base)<2400 && range(p,b)<=detection;
+      return p.hull.hp>0 && range(p,center)<2400 && range(p,b)<=detection;
     })
       .sort((p,q)=>range(p,b)-range(q,b))[0];
     b.enemy=target?.id ?? null;
-    const orbit=patrolAngle(b.i)+0.17;
-    let dx=base.x+patrolRadius*Math.cos(orbit)-b.x;
-    let dy=base.y+patrolRadius*Math.sin(orbit)-b.y;
+    const orbit=b.center?clock*.5:patrolAngle(b.i)+0.17;
+    const radius=b.center?230:patrolRadius;
+    let dx=center.x+radius*Math.cos(orbit)-b.x;
+    let dy=center.y+radius*Math.sin(orbit)-b.y;
     let bearing=Math.atan2(dx,-dy);
     let speed=clamp(Math.hypot(dx,dy)*0.59,95,190);
     if(target){
@@ -108,48 +129,62 @@ function createBattle() {
     while(discharges.length && clock-discharges[0].time>0.25) discharges.shift();
     const live=[];
     for(const p of pilots.values()){
-      advanceRepair(p,dt);
+      advanceRepairs(p,dt);
       p.cool-=dt;
-      if(p.active && p.hp && clock-p.updated<0.45) live.push(p);
+      p.burstDelay=Math.max(0,p.burstDelay-dt);
+      if(p.active && p.hull.hp && clock-p.updated<0.45) live.push(p);
     }
     for(const p of live){
-      const target=pirates[p.selected];
+      const target=p.selected===3?p.guard:pirates[p.selected];
+      const volley=p.volley;
+      if(volley){
+        if(!volley.target.hp || p.hullId!==5 || (volley.target.center && volley.target!==p.guard))p.volley=null;
+        else if((volley.wait-=dt)<=0){
+          shoot(p,volley.target,1300,p.id,true);
+          volley.wait+=.18;
+          if(--volley.left===0)p.volley=null;
+        }
+      }
       if(target?.hp && range(p,target)<=reach && p.cool<=1e-8) shoot(p,target,1150,p.id);
+      if(p.guard)steer(p.guard,[p],dt);
     }
     for(const b of pirates) steer(b,live,dt);
     for(let i=shots.length-1;i>=0;i--){
       const s=shots[i];
-      const hit=s.owner ? pirates[s.target] : live.find(p=>p.id===s.target);
-      if(!hit?.hp){shots.splice(i,1);continue}
+      const hit=s.owner ? (s.target===3?pilots.get(s.owner)?.guard:pirates[s.target]) : live.find(p=>p.id===s.target);
+      const hull=s.owner?hit:hit?.hull;
+      if(!hull?.hp){shots.splice(i,1);continue}
       const d=Math.max(1,range(hit,s));
       s.vx=(hit.x-s.x)*s.speed/d;s.vy=(hit.y-s.y)*s.speed/d;
       s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
       const impact=d<=s.speed*dt+(s.owner?43:48);
       if(impact){
-        const {min,max}=damageRange;
-        const damage=Math.min(hit.hp,s.owner ? min+Math.floor(Math.random()*(max-min+1)) : 1+Math.floor(Math.random()*3));
-        hit.hp-=damage;
+        const {min,max}=s.rapid?{min:1,max:2}:damageRange;
+        const damage=Math.min(hull.hp,s.owner ? min+Math.floor(Math.random()*(max-min+1)) : 1+Math.floor(Math.random()*3));
+        hull.hp-=damage;
         const pilot=s.owner || s.target;
         const lane=impacts.filter(e=>e.pilot===pilot && e.owner===s.owner).length;
         impacts.push({pilot,owner:s.owner,target:s.target,damage,x:hit.x,y:hit.y,age:0,lane});
+        if(!hull.hp)bursts.push({id:++serial,x:hit.x,y:hit.y,age:0,pilot:s.owner?0:hit.id});
         if(s.owner){
           hit.flash=0.1;
           if(!hit.hp){
             hit.respawn=50;
-            bursts.push({x:hit.x,y:hit.y,age:0});
-            for(const p of pilots.values()){
+            if(!hit.center && pilots.has(s.owner))pilots.get(s.owner).baseKills++;
+            wrecks.push({id:++serial,x:hit.x,y:hit.y,a:hit.a,metal:40+Math.floor(Math.random()*71),cargo:Math.random()<.25});
+            if(!hit.center)for(const p of pilots.values()){
               if(p.quest && (p.id===s.owner || (live.includes(p) && range(p,hit)<1750)))
                 p.kills=Math.min(3,p.kills+1);
             }
           }
         }else{
-          hit.hit=clock;
-          if(!hit.hp) {hit.losses++;hit.repairTime=null}
+          hull.hit=clock;
+          if(!hull.hp) {hit.losses++;hull.repairTime=null}
         }
       }
       if(impact || s.life<=0) shots.splice(i,1);
     }
-    for(let i=bursts.length-1;i>=0;i--) if((bursts[i].age+=dt)>0.65) bursts.splice(i,1);
+    for(let i=bursts.length-1;i>=0;i--) if((bursts[i].age+=dt)>blastDuration) bursts.splice(i,1);
     for(let i=impacts.length-1;i>=0;i--) if((impacts[i].age+=dt)>1.15) impacts.splice(i,1);
   }
   function tick(dt){
@@ -159,28 +194,35 @@ function createBattle() {
     const p=pilots.get(id);
     if(!p) return null;
     const close=range(p,base)<3200;
-    return {hp:p.hp,shotDelay:Math.max(0,p.cool),repairTime:p.repairTime??null,kills:p.kills,losses:p.losses,hit:clock-p.hit<0.2 && p.hp<22,
-      pirates:close?pirates:[],bursts:close?bursts:[],
+    const {hp,repairTime,hit}=p.hull;
+    return {hullId:p.hullId,hp,shotDelay:Math.max(0,p.cool),burstDelay:p.burstDelay,repairTime,kills:p.kills,losses:p.losses,hit:clock-hit<0.2 && hp<22,
+      baseKills:p.baseKills,pirates:[...(close?pirates:[]),...(p.guard?[p.guard]:[])],bursts:bursts.filter(b=>range(b,p)<2200),
+      wrecks:wrecks.filter(w=>range(w,p)<2300),
       impacts:impacts.filter(e=>e.pilot===id),
-      discharges:discharges.filter(s=>range(s,p)<1500),
-      shots:shots.filter(s=>range(s,p)<1800)};
+      discharges:discharges.filter(s=>(!s.personal || s.personal===id) && range(s,p)<1500),
+      shots:shots.filter(s=>(!s.personal || s.personal===id) && range(s,p)<1800)};
   }
   function repair(id,emergency=false){
-    const p=pilots.get(id);
+    const p=pilots.get(id)?.hull;
     if(!p || p.repairTime!=null || p.hp>=22 || (p.hp===0)!==emergency) return false;
     p.repairTime=0;
     return true;
   }
-  function advanceRepair(p,dt){
-    if(p?.repairTime==null) return;
-    const before=Math.floor(p.repairTime+1e-8);
-    p.repairTime=Math.min(8,p.repairTime+dt);
-    const after=Math.floor(p.repairTime+1e-8);
-    p.hp=Math.min(22,p.hp+after-before);
-    if(after===8) p.repairTime=null;
+  function advanceRepairs(p,dt){
+    for(const hull of p.hulls){
+      if(hull?.repairTime==null)continue;
+      const before=Math.floor(hull.repairTime+1e-8);
+      hull.repairTime=Math.min(8,hull.repairTime+dt);
+      const after=Math.floor(hull.repairTime+1e-8);
+      hull.hp=Math.min(22,hull.hp+after-before);
+      if(after===8)hull.repairTime=null;
+    }
   }
-  return {base,patrolRadius,reach,damageRange,input,tick,snapshot,repair,
-    tickRepair:(id,dt)=>advanceRepair(pilots.get(id),dt),
-    repairTime:id=>pilots.get(id)?.repairTime??null,remove:id=>pilots.delete(id)};
+  return {base,patrolRadius,reach,damageRange,blastDuration,input,tick,snapshot,repair,
+    tickRepair(id,dt){
+      const p=pilots.get(id);
+      if(p)advanceRepairs(p,dt);
+    },
+    repairTime:id=>pilots.get(id)?.hull.repairTime??null,remove:id=>pilots.delete(id)};
 }
 if(typeof module!=="undefined") module.exports=createBattle;

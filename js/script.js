@@ -1,20 +1,34 @@
 "use strict";
 
 const canvas = document.querySelector("canvas");
-const testePiratas = !squad.online && new URLSearchParams(location.search).get("teste")==="piratas";
+const testMode = !squad.online && new URLSearchParams(location.search).get("teste");
+const testePiratas = testMode==="piratas";
+const testeCobre = testMode==="cobre";
+const testeForja = testMode==="forja";
+const testePolicia = testMode==="policia";
+const testeRaspagem = testMode==="raspagem";
+const testeTransporte = testMode==="transporte";
+const testeCargas = testMode==="cargas";
 const ctx = canvas.getContext("2d");
 const cameraZoom = 0.58;
 const effects = {};
-for (const name of ["torre","pouso","partida","viagem","batalha","mineracao"]) {
-  const sound = new Audio("audio/wav/"+name+".wav");
+const oneShots=["escotilha","pouso","partida","viagem","batalha","mineracao"];
+for (const name of oneShots) {
+  const sound = new Audio(name==="escotilha"?"audio/wav/escotilha-hidraulica.wav":"audio/wav/"+name+".wav");
 
   sound.preload = "auto";
   sound.volume = 0.45;
   sound.preservesPitch = false;
   effects[name] = sound;
 }
+const hatchSeconds=3.3;
+const closeAfterLanding=3.2;
+const closedHold=1;
+effects.escotilha.volume=.95;
+effects.escotilha.playbackRate=3/hatchSeconds;
 function playSound(name) {
   const sound = effects[name];
+  sound.resumeLater = false;
   sound.currentTime = 0;
   sound.play().catch(()=>{});
 }
@@ -68,10 +82,11 @@ function mixEffects(frozen) {
   const engine = !frozen && (flight==="launch" && lift>0.25 ||
     flight==="free" && (keys.has("W")!==keys.has("S") || keys.has("Q")!==keys.has("E")));
   const drilling = laser.open && beam && document.hasFocus();
-  fadeLoop(effects.motor,engine ? 0.65 : 0,0.88+Math.min(1,Math.abs(speed)/420)*0.5);
+  fadeLoop(effects.motor,engine ? 0.65 : 0,0.88+Math.min(1,Math.abs(speed)/fleet.limit(1))*0.5);
   fadeLoop(effects.laser,drilling ? 0.22+0.32*charge : 0,0.9+temperature/1800);
-  for (const name of ["torre","pouso","partida","viagem","batalha","mineracao"]) {
+  for (const name of oneShots) {
     const sound = effects[name];
+    if(name==="escotilha" && station.inside())continue;
     if (frozen && !sound.paused) {
       sound.pause();
       sound.resumeLater = true;
@@ -85,16 +100,33 @@ addEventListener("blur",()=> {
   fadeLoop(effects.motor,0,1);
   fadeLoop(effects.laser,0,1);
 });
-const ship = new Image(), sky = new Image(), carrier = new Image();
-carrier.src = "imagens/naves/nave-mae.png";
-const carrierRatio = 14.4;
+let ship = fleet.loner;
+const sky = new Image(), carrier = new Image();
+const landingDeck = new Image();
+landingDeck.src="imagens/cenarios/plataforma.png";
+carrier.src = "imagens/naves/nave-mae-hangares.png";
+const carrierRatio = 20;
 const carrierSpan = carrierRatio * 148;
 const home = {x: -682, y: 0};
+const forge = createForge(home);
+const police = createPolice(home);
+const scrap = createScrap(home);
+const freight = createFreight(home);
+const outposts=[forge,police,scrap,freight];
+const testPort=testeTransporte || testeCargas ? freight : testeRaspagem ? scrap : testePolicia ? police : testeForja ? forge : null;
+const nearbyOutpost=()=>outposts.find(port=>port.near(x,y));
+const knownPorts=new Set();
+for (const port of outposts) port.pin.setAttribute("visibility","hidden");
+function revealPort(port,save=true) {
+  if (knownPorts.has(port)) return;
+  knownPorts.add(port);
+  port.pin.setAttribute("visibility","visible");
+  if (save) career.discover(port.pin.id);
+}
 const base = document.querySelector("#base");
 const pilot = document.querySelector("#pilot");
 const route = document.querySelector("#route");
 const distance = document.querySelector("#distance");
-ship.src = "imagens/naves/nave-inicial-corrigida.png";
 sky.src = "imagens/cenarios/universo.png";
 const meter = document.querySelector("output");
 const bar = document.querySelector(".track div");
@@ -123,7 +155,7 @@ function placeCopper() {
   const available = field.filter(a=>!a.units);
   if (!available.length) return;
   const a = available[Math.floor(squad.random()*available.length)];
-  a.units=1;
+  a.units=40+Math.floor(squad.random()*71);
   a.detected=false;
   a.oreSprite=Math.floor(squad.random()*3);
   a.heat=285+squad.random()*60;
@@ -137,10 +169,11 @@ for (let i=0; i<260; i++) {
   if (field.every(a => Math.hypot(a.x-stone.x,a.y-stone.y) > (a.size+stone.size)*0.55+45))
     field.push(stone);
 }
-const initialCount = 2+Math.floor(squad.random()*3);
+// Um cobre para os Oris e até quatro para o contrato da Vesta.
+const initialCount = 5+Math.floor(squad.random()*2);
 for(let i=0;i<initialCount;i++) placeCopper();
 let ore = belt;
-let mission = "welcome", copper = 0;
+let mission = "welcome", copper = 0, bars = 0, metal = 0, plates = 0;
 const jobTarget = 1;
 const copperTimeLimit = 30;
 const needsDelivery = () => mission==="active" && copper>=jobTarget;
@@ -160,7 +193,7 @@ function restoreOre() {
   }
 }
 setInterval(restoreOre,1000);
-const capacity = 10;
+let capacity = 10;
 const cargo = document.querySelector("#cargo");
 function toggleCargo(box) {
   if (cargo.open) return cargo.close();
@@ -168,6 +201,7 @@ function toggleCargo(box) {
   turnTime = 0;
   controls.forEach(el => el.classList.remove("active"));
   salvage.inventory(box);
+  lostCargo.inventory();
   document.querySelector("#flightStatus").textContent = ({free:"Em voo",docked:"Atracada · Hangar "+bay.id,landing:"Atracando",launch:"Decolando"})[flight];
   document.querySelector("#cargoSpeed").textContent = auNumber(Math.round(speed))+" UA/s";
   cargo.showModal();
@@ -175,9 +209,9 @@ function toggleCargo(box) {
 document.querySelector("#cargoButton").onclick = toggleCargo;
 document.querySelector("#closeCargo").onclick = toggleCargo;
 const oreDistance = () => Math.hypot(ore.x-x, ore.y-y);
-const miningAvailable = () => deposits.length>0 && (mission === "active" || mission === "complete") && salvage.used()<capacity;
+const miningAvailable = () => fleet.canMine() && deposits.length>0 && mission!=="welcome" && salvage.room("Cobre")>0;
 const inMiningRange = () => ore.detected && ore.units && !scanning && miningAvailable() && flight === "free" && !assigned && oreDistance() <= 320;
-const canMine = () => mode === 3 && inMiningRange();
+const canMine = () => mode === 3 && inMiningRange() && salvage.room("Cobre")>=ore.units;
 const modes = document.querySelector("#modes");
 const modeButtons = [...modes.querySelectorAll("button")];
 let mode = 1, explainedModes = false, modeCall = false;
@@ -185,7 +219,7 @@ let scanning = false, scanAge = 0;
 const scanButton = document.querySelector("#scan");
 const nearBelt = () => field.some(a=>Math.hypot(a.x-x,a.y-y)<440);
 function startScan() {
-  if (scanning || paused || flight!=="free" || mode!==3 || !nearBelt()) return;
+  if (!fleet.canMine() || scanning || paused || flight!=="free" || mode!==3 || !nearBelt()) return;
   scanning = true;
   scanAge = 0;
 }
@@ -200,6 +234,8 @@ function updateScan(dt) {
   }
 }
 function selectMode(value) {
+  if(!fleet.limit(value))return;
+  if(value===3 && ship===fleet.hauler)lostCargo.collect();
   if (value===mode) return;
   scanning=false;
   combat.stop();
@@ -218,7 +254,7 @@ function explainModes() {
   next.textContent = "Entendi, Luma";
   radio.showModal();
 }
-const guideToOre = () => miningAvailable() && !needsDelivery() && !assigned;
+const guideToOre = () => !career.active() && miningAvailable() && !needsDelivery() && !assigned;
 const keys = new Set();
 const controls = [...document.querySelectorAll("kbd")];
 const flightKeys=document.querySelector("#flightKeys");
@@ -238,15 +274,19 @@ let turnTime = 0;
 let turnDirection = 0;
 const tower = document.querySelector("#tower");
 // Centros dos seis hangares no desenho da nave-mãe.
-const bays = [[257,495],[250,635],[244,790],[997,495],[1004,635],[1010,790]].map(([u,v],i) => ({
-  id:i+1, x:home.x+(u/1254-0.5)*carrierSpan, y:home.y+(v/1254-0.5)*carrierSpan
+const bayScale = carrierSpan/1254;
+const bays = [[234,483],[234,669],[234,854],[1020,483],[1020,669],[1020,854]].map(([u,v],i) => ({
+  id:i+1, x:home.x+(u-627)*bayScale, y:home.y+(v-627)*bayScale,
+  w:90*bayScale, h:51*bayScale
 }));
 let bay = bays[4], assigned = null, flight = "docked", lift = 0;
 let motion;
 x = bay.x;
 y = bay.y;
-const nearCarrier = () => Math.hypot(x-home.x,y-home.y) <= 1450;
+const nearCarrier = () => Math.hypot(x-home.x,y-home.y) <= 2050;
 const padRange = () => Math.hypot(assigned.x-x,assigned.y-y);
+const onPad = () => Math.abs(x-assigned.x)<=assigned.w-74 && Math.abs(y-assigned.y)<=assigned.h-60;
+const sideways = () => Math.abs(Math.cos(angle))<=Math.sin(Math.PI/12)+1e-8;
 function beginManeuver(mode) {
   keys.clear();
   stopShip();
@@ -263,11 +303,12 @@ function launch() {
 function contactTower() {
   if (paused || mapDialog.open || laser.open || radio.open) return;
   if (flight === "docked") return;
-  if (flight !== "free" || !nearCarrier()) return;
+  const available=nearbyOutpost()?.bays || (nearCarrier() ? bays : null);
+  if (flight !== "free" || !available) return;
   if (!assigned) {
-    playSound("torre");
-    assigned = bays[Math.floor(Math.random()*bays.length)];
+    assigned = testeCargas && available===freight.bays ? available[0] : available[Math.floor(Math.random()*available.length)];
   } else if (padRange() <= 300) {
+    if(assigned.opened!==1 || !onPad() || !sideways())return updateTower();
     bay = assigned;
     beginManeuver("landing");
   } else {
@@ -279,22 +320,28 @@ tower.onclick = contactTower;
 function updateTower() {
   const free = flight === "free";
   modes.hidden = !free;
-  const beforeLaunch = mission !== "active" && mission !== "complete";
-  if (free && !nearCarrier()) assigned = null;
-  tower.hidden = beforeLaunch || (free && !nearCarrier());
+  const beforeLaunch = mission==="welcome";
+  const port=nearbyOutpost();
+  if (free && port) revealPort(port);
+  if (free && assigned && !(port?.bays || (nearCarrier() ? bays : [])).includes(assigned)) assigned = null;
+  tower.hidden = beforeLaunch || (free && !nearCarrier() && !port);
   tower.disabled = !free && flight !== "docked";
   const name = "Hangar " + (assigned || bay).id;
-  let message = "H · Solicitar atracagem";
-  if (flight === "launch") message = "Loner E90 · Decolagem do " + name;
-  else if (flight === "landing") message = "Loner E90 · Atracagem automática no " + name;
+  let message = (port ? port.name+" · " : "")+"H · Solicitar atracagem";
+  if (flight === "launch") message = fleet.name()+" · Decolagem do " + name;
+  else if (flight === "landing") message = name+(lift>0?" · Descendo":
+    bay.opened===0?" · Comporta fechada":bay.opened<1?" · Fechando comporta":" · Nave atracada");
   else if (flight === "docked") message = "Atracada · " + name;
   else if (assigned) {
-    message = "Atracagem autorizada · " + name + " · " + formatRange(padRange()) + "\n" +
-      (padRange() <= 300 ? "H · Iniciar atracagem" : "Aproxime-se até 0,300 UA · H para cancelar");
+    const instruction=assigned.opened!==1?"Abrindo escotilha…":
+      padRange()>300?"Aproxime-se da plataforma · H para cancelar":
+      !onPad()?"Centralize a nave sobre o H":
+      !sideways()?"A / D · Vire a nave para a esquerda ou direita":"H · Iniciar atracagem";
+    message = "Atracagem autorizada · " + name + " · " + formatRange(padRange()) + "\n" + instruction;
   }
   if (tower.textContent !== message) tower.textContent = message;
   task.hidden = !free || !!assigned || beforeLaunch;
-  orePin.setAttribute("visibility", (guideToOre() || combat.tracking()) ? "visible" : "hidden");
+  orePin.setAttribute("visibility", !assigned && (career.goal() || guideToOre() || combat.tracking()) ? "visible" : "hidden");
 }
 function smooth(t) {
   t = Math.max(0,Math.min(1,t));
@@ -306,50 +353,146 @@ function updateManeuver(dt) {
   const t = motion.t;
   if (flight === "launch") {
     lift = smooth(t/1.3);
+    angle=motion.angle;
     const p = smooth((t-0.7)/3.3);
-    const lane = home.x + (bay.id <= 3 ? -682 : 682) + squad.offset();
-    x = bay.x + (lane-bay.x)*p;
-    y = bay.y + (home.y-1200-bay.y)*p;
+    const port=outposts.find(site=>site.bays.includes(bay));
+    const center=port || home;
+    const clearance=port?1350:carrierSpan/2+100;
+    if(sideways()){
+      const spacing=port?0:Math.floor(squad.pad()/3)*160;
+      x=bay.x+(center.x+Math.sign(angle)*(clearance+spacing)-bay.x)*p;
+      y=bay.y;
+    }else{
+      x=bay.x+(port?0:squad.offset())*p;
+      y=bay.y+(center.y-clearance-bay.y)*p;
+    }
     if (t >= 4) flight = "free";
   } else {
-    const p = smooth(t/2.2);
-    angle = motion.angle*(1-smooth(t/1.4));
+    const p = smooth(t/.95);
+    const facing=Math.sign(motion.angle)*Math.PI/2;
+    angle = motion.angle+(facing-motion.angle)*p;
     x = motion.x + (bay.x-motion.x)*p;
     y = motion.y + (bay.y-motion.y)*p;
-    lift = 1-smooth((t-1.8)/1.4);
-    if (t >= 3.2) {
+    lift = 1-smooth((t-.95)/1.25);
+    const closingTime=t-closeAfterLanding;
+    if(closingTime>=0){
+      if(bay.opening){
+        bay.opening=false;
+        playSound("escotilha");
+      }
+      bay.opened=Math.max(0,1-closingTime/hatchSeconds);
+    }
+    if (closingTime >= hatchSeconds+closedHold) {
       assigned = null;
       flight = "docked";
       station.enter();
     }
   }
 }
+// Ajusta as laterais ao vão de cada hangar sem deformar o círculo central.
+function drawLandingDeck(w,h) {
+  const sw=landingDeck.naturalWidth, sh=landingDeck.naturalHeight;
+  const side=Math.round(sw/4), middle=sw-2*side;
+  const half=middle*h/sh;
+  ctx.drawImage(landingDeck,0,0,side,sh,-w,-h,w-half+1,2*h);
+  ctx.drawImage(landingDeck,sw-side,0,side,sh,half-1,-h,w-half+1,2*h);
+  ctx.drawImage(landingDeck,side,0,middle,sh,-half,-h,2*half,2*h);
+}
+// O contexto está centrado no casco, em unidades do universo.
+function drawHangars(image,span,cx,cy,doors,dt) {
+  for (const door of doors) {
+    const launching=flight==="launch" && bay===door && lift<1;
+    const landing=flight==="landing" && bay===door;
+    const opening=assigned===door && !landing || launching;
+    // Dispara uma vez por mudança de sentido, inclusive se cancelar no meio.
+    if(!landing && opening!==!!door.opening){
+      door.opening=opening;
+      if(!launching && (opening || door.opened>0))playSound("escotilha");
+    }
+    const progress=(door.opened || 0)+(opening ? dt : -dt)/hatchSeconds;
+    if(!landing)door.opened=launching ? 1 : Math.max(0,Math.min(1,progress));
+    if (!door.opened) continue;
+    const {w,h}=door;
+    const shift=w*smooth(door.opened);
+    ctx.save();
+    ctx.translate(door.x-cx,door.y-cy);
+    ctx.beginPath();
+    ctx.roundRect(-w,-h,2*w,2*h,18);
+    ctx.clip();
+    drawLandingDeck(w,h);
+    if (shift<w) {
+      const ratio=image.naturalWidth/span;
+      const u=(door.x-cx+span/2)*ratio, v=(door.y-cy+span/2-h)*ratio;
+      for (const side of [-1,1]) {
+        const left=side<0 ? -w : 0;
+        ctx.drawImage(image,u+left*ratio,v,w*ratio,2*h*ratio,
+          left+side*shift,-h,w,2*h);
+      }
+      drawHatchSteam(w,h,shift,opening ? door.opened : 1-door.opened,opening);
+    }
+    ctx.restore();
+  }
+}
+function drawHatchSteam(w,h,shift,progress,opening){
+  ctx.save();
+  for(const side of [-1,1])for(let i=0;i<14;i++){
+    const age=(progress*3+i/14)%1;
+    const d=h*(.23+.65*age);
+    const px=side*(opening ? shift*.92-age*w*.22 : shift+age*w*.24);
+    const py=h*((i%2?1:-1)*(.78-age*.64)+.12*Math.sin(i*5));
+    ctx.globalAlpha=.48*Math.sin(Math.PI*age)*Math.min(1,progress*10,(1-progress)*5);
+    ctx.drawImage(vapor,px-d/2,py-d/2,d,d);
+  }
+  ctx.restore();
+}
 function drawLandingPad(scale) {
   ctx.save();
   ctx.translate((assigned.x-x)*scale,(assigned.y-y)*scale);
-  const r = scale*102;
-  ctx.strokeStyle = "#60fff2";
-  ctx.lineWidth = 3;
-  ctx.shadowBlur = 10;
-  ctx.shadowColor = "#00efff";
-  ctx.setLineDash([12,5]);
-  ctx.lineDashOffset = -time*22;
-  ctx.strokeRect(-r,-r,2*r,2*r);
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "#031627ef";
-  ctx.fillRect(-44,-r-28,88,23);
-  ctx.fillStyle = "#82ffff";
-  ctx.font = "bold 13px Arial";
+  ctx.font = "bold 14px Arial";
   ctx.textAlign = "center";
-  ctx.fillText("Hangar "+assigned.id,0,-r-12);
+  ctx.shadowColor = "#000";
+  ctx.shadowBlur = 4;
+  ctx.fillStyle = "#fff";
+  ctx.fillText("Hangar "+assigned.id,0,-scale*(assigned.h+37)-5);
+  ctx.restore();
+}
+
+// Nuvens curtas de vapor junto às laterais do casco, no plano do piso.
+const vapor=document.createElement("canvas");
+vapor.width=vapor.height=64;
+const vaporCtx=vapor.getContext("2d");
+const haze=vaporCtx.createRadialGradient(32,32,0,32,32,32);
+haze.addColorStop(0,"#f6fbff");
+haze.addColorStop(.45,"#d4e3f8a0");
+haze.addColorStop(1,"#a3b8d200");
+vaporCtx.fillStyle=haze;
+vaporCtx.fillRect(0,0,64,64);
+function drawTouchdown(size) {
+  const age=motion.t-1.8;
+  if(age<0 || age>=1.4)return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(-bay.w,-bay.h,bay.w*2,bay.h*2,18);
+  ctx.clip();
+  for(let i=0;i<64;i++){
+    const life=(age-(i%8)*.05)/1.05;
+    if(life<0 || life>=1)continue;
+    const a=i*2.39996;
+    const spread=1-(1-life)**2;
+    const dx=Math.cos(a)*size*(.27+spread*(.45+.18*Math.sin(i*13)));
+    const dy=Math.sin(a)*size*(.2+spread*.35)-life*8;
+    const d=size*(.12+life*.52)*(1+.2*Math.cos(i));
+    ctx.globalAlpha=Math.min(1,life*8)*(1-life)**1.4*.78;
+    ctx.drawImage(vapor,dx-d/2,dy-d/2,d,d);
+  }
   ctx.restore();
 }
 
 function resize() {
   if (mapDialog.open) drawMap();
   redraw = true;
-  width = innerWidth;
-  height = innerHeight;
+  width = canvas.clientWidth || document.querySelector("#deck").clientWidth || innerWidth;
+  height = canvas.clientHeight || document.querySelector("#deck").clientHeight || innerHeight;
   const scale = Math.min(devicePixelRatio, 2);
   canvas.width = width * scale;
   canvas.height = height * scale;
@@ -396,13 +539,13 @@ function drawMap() {
   chart.height = h * ratio;
   g.setTransform(ratio, 0, 0, ratio, w*ratio/2, h*ratio/2);
   const known = combat.discovered();
-  const hunt = known && combat.tracking();
-  const active = hunt || guideToOre();
-  const goal = hunt ? combat.base : ore;
+  const hunt = !assigned && known && combat.tracking();
+  const target=career.goal();
+  const active = !!target || hunt || guideToOre();
+  const goal = target || (hunt ? combat.base : ore);
   const destination = assigned || home;
-  const mate=squad.peer();
-  const [mx,my]=mate?.state||[x,y];
-  const points=[{x,y},{x:mx,y:my},destination];
+  const mates=squad.peers();
+  const points=[{x,y},...mates.map(({state})=>({x:state[0],y:state[1]})),destination,home,...knownPorts];
   if(active) points.push(goal);
   if(known) points.push(combat.base);
   const top=Math.min(...points.map(p=>p.y)), bottom=Math.max(...points.map(p=>p.y));
@@ -431,7 +574,18 @@ function drawMap() {
   if (active) g.strokeStyle = hunt ? "#ff6457" : "#ffe069";
   g.moveTo(active ? mapX(goal.x) : bx,active ? oy : by); g.lineTo(mapX(x),py); g.stroke();
   g.setLineDash([]);
+  const mapY = worldY => (worldY-(top+bottom)/2)*zoom;
+  for (const port of knownPorts) g.drawImage(port.hull,mapX(port.x)-22,mapY(port.y)-22,44,44);
+  if(known && combat.fort.naturalWidth){
+    const px=mapX(combat.base.x),py=mapY(combat.base.y);
+    g.save();
+    g.shadowColor="#ff3a25";
+    g.shadowBlur=8;
+    g.drawImage(combat.fort,px-25,py-25,50,50);
+    g.restore();
+  }
   if (assigned) {
+    g.drawImage(carrier,mapX(home.x)-21,mapY(home.y)-21,42,42);
     g.strokeStyle = "#60fff2";
     g.strokeRect(bx-10,by-10,20,20);
   } else g.drawImage(carrier,bx-21,by-21,42,42);
@@ -452,27 +606,41 @@ function drawMap() {
     g.strokeText(text,px,py);
     g.fillText(text,px,py);
   }
-  if (known) {
-    const px=mapX(combat.base.x),py=(combat.base.y-(top+bottom)/2)*zoom;
-    g.fillStyle="#ff574f";g.fillRect(px-6,py-6,12,12);
-    label("Base pirata",px,py-17,"#ff9181");
+  for (const port of knownPorts) label(port.name,mapX(port.x),mapY(port.y)+37,
+    port===freight?"#ffb4bf":port===scrap?"#9ff2b0":port===police?"#93c7ff":"#ffb36c");
+  const remoteBay=assigned && !bays.includes(assigned);
+  if (remoteBay) label("Nave-mãe",mapX(home.x),mapY(home.y)-28,"#69ecff");
+  if (hunt) {
+    drawStone(g,belt,mapX(belt.x),mapY(belt.y),32);
+    label("Asteroides",mapX(belt.x),mapY(belt.y)-21,"#ffe069");
   }
-  if (active && !hunt) {
+  if (known) label("Base pirata",mapX(combat.base.x),mapY(combat.base.y)-32,"#ff9181");
+  if (target) {
+    const gx=mapX(target.x);
+    g.save();
+    g.strokeStyle="#ffe069";g.lineWidth=2;
+    g.beginPath();g.arc(gx,oy,knownPorts.has(target)?26:10,0,Math.PI*2);g.stroke();
+    g.restore();
+    if(!knownPorts.has(target))label(career.label(),gx,oy-18,"#ffe069");
+  } else if (active && !hunt) {
     drawStone(g,ore,mapX(goal.x),oy,36);
     label(ore===belt ? "Asteroides" : "Cobre",mapX(goal.x),oy-23,"#ffe069");
   }
-  if(mate?.state){
+  for(const mate of mates){
+    const [mx,my]=mate.state;
     const sx=mapX(mx),sy=(my-(top+bottom)/2)*zoom;
     g.fillStyle="#62ffef";g.beginPath();g.arc(sx,sy,6,0,2*Math.PI);g.fill();
     label(mate.name,sx,sy-15,"#62ffef");
   }
-  const direction = by > py ? 1 : -1;
+  const direction = remoteBay ? -1 : by > py ? 1 : -1;
   label(assigned ? "Hangar "+assigned.id : "Nave-mãe",bx,by+direction*32+4,"#69ecff");
-  label("Você",mapX(x),py+(active ? 32 : -direction*28+4),"#ffae62");
+  const closePort=[...knownPorts].find(port=>Math.hypot(mapX(x)-mapX(port.x),py-mapY(port.y))<62);
+  const pilotLabelX=closePort ? mapX(closePort.x)+(mapX(closePort.x)<0 ? 64 : -64) : mapX(x);
+  label("Você",pilotLabelX,closePort ? py+4 : py+(active ? 32 : -direction*28+4),"#ffae62");
   g.textAlign = "left";
   g.font = "12px Arial";
   label("Grade · " + formatRange(spanUnits),-w/2+12,-h/2+19,"#afc6df");
-  document.querySelector("#range").textContent = assigned ? "Hangar " + assigned.id + " · " + formatRange(padRange()) : "Nave-mãe · " + distance.textContent;
+  document.querySelector("#range").textContent = target ? career.label()+" · "+formatRange(Math.hypot(target.x-x,target.y-y)) : assigned ? "Hangar " + assigned.id + " · " + formatRange(padRange()) : "Nave-mãe · " + distance.textContent;
 }
 
 const miniMap = document.querySelector("aside");
@@ -496,6 +664,7 @@ for (const el of controls) {
   el.onlostpointercapture = () => press(el.textContent, false);
 }
 addEventListener("keydown", e => {
+  if(document.querySelector("#companies").open)return;
   if(e.key==="F1" && !e.ctrlKey && !e.altKey && !e.metaKey){
     e.preventDefault();
     if(!e.repeat && !station.inside() && !document.querySelector("dialog[open]")) toggleKeys.click();
@@ -518,21 +687,26 @@ addEventListener("keydown", e => {
     }
     return;
   }
-  if (station.busy()) return;
+  if (station.busy() || recovery.busy() || flight==="destroyed") return;
   if (e.code === "KeyI" && !mapDialog.open) return toggleCargo();
   if (e.code === "KeyR" && !paused && !mapDialog.open && (cargo.open || flight==="free")) return salvage.repair();
   if (cargo.open) return;
-  if (station.inside()) return station.key(e);
   if (e.code === "KeyM") return toggleMap();
   if (mapDialog.open) return;
+  if (station.inside()) return station.key(e);
   if (e.code==="Tab" && mode===2 && flight==="free" && !paused) {
     e.preventDefault();
     return combat.selectNearest();
   }
+  if(fleet.id()===4 && flight==="free" && !paused){
+    if(e.code==="KeyV")return selectMode(1);
+    if(modeKey?.[1]==="1")return combat.burst();
+  }
   if (modeKey && flight==="free" && !paused) return selectMode(Number(modeKey[1]));
   if (e.code === "KeyP") togglePause();
+  if (!paused && flight==="free" && (e.code==="KeyF" || e.code==="KeyH") && recovery.interact(e.code)) return;
   if (e.code === "KeyH") {
-    if (mode===3 && nearBelt()) startScan();
+    if (mode===3 && fleet.canMine() && nearBelt()) startScan();
     else contactTower();
   }
   if (e.code === "KeyF" && !paused && !salvage.openNearby() && canMine()) startMining();
@@ -549,16 +723,21 @@ document.querySelector("#full").onclick = () => document.fullscreenElement
   ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
 const wrap = (n, size) => ((n % size) + size) % size;
-function drawCarrier(playerSize) {
+function drawCarrier(playerSize,dt) {
   const dx = home.x - x, dy = home.y - y;
   const scale = playerSize / 148;
-  const side = playerSize * carrierRatio;
-  ctx.drawImage(carrier, dx*scale - side/2, dy*scale - side/2, side, side);
+  ctx.save();
+  ctx.translate(dx*scale,dy*scale);
+  ctx.scale(scale,scale);
+  ctx.drawImage(carrier,-carrierSpan/2,-carrierSpan/2,carrierSpan,carrierSpan);
+  drawHangars(carrier,carrierSpan,home.x,home.y,bays,dt);
+  ctx.restore();
 
   // Mantém o marcador na borda quando a nave-mãe sai do alcance.
-  const hunt = combat.tracking();
-  const active = hunt || guideToOre();
-  const goal = hunt ? combat.base : ore;
+  const hunt = !assigned && combat.tracking();
+  const target=career.goal();
+  const active = !!target || hunt || guideToOre();
+  const goal = target || (hunt ? combat.base : ore);
   const tx = assigned ? assigned.x-x : dx, ty = assigned ? assigned.y-y : dy;
   const divisor = Math.max(assigned ? 12 : 30, Math.abs(tx)/68, Math.abs(ty)/68);
   const mx = tx/divisor, my = ty/divisor;
@@ -571,8 +750,8 @@ function drawCarrier(playerSize) {
   route.setAttribute("stroke", hunt ? "#ff554d" : active ? "#ffe069" : "#65eaff");
   route.setAttribute("d", "M0 0L" + targetX + " " + targetY);
   pilot.setAttribute("transform", "rotate(" + angle*180/Math.PI + ")");
-  const spanUnits = Math.hypot(tx, ty);
-  const caption = assigned ? "Hangar " + assigned.id : "Nave-mãe";
+  const spanUnits = target?Math.hypot(target.x-x,target.y-y):Math.hypot(tx,ty);
+  const caption = target?career.label():assigned ? "Hangar " + assigned.id : "Nave-mãe";
   if (distance.previousElementSibling.textContent !== caption) distance.previousElementSibling.textContent = caption;
   const label = formatRange(spanUnits);
   if (distance.textContent !== label) distance.textContent = label;
@@ -619,7 +798,7 @@ function moveShip(dt,thrust,side) {
       angle+=turn*(0.75+1.75*ramp)*h;
       turnTime+=h;
     }
-    const limit=station.empty()?100:mode===3?130:mode===2?300:420;
+    const limit=station.empty()?100:fleet.limit(mode);
     const forward=thrust>0?limit:thrust*Math.min(limit,180);
     const lateral=side*Math.min(215,limit*0.75);
     const norm=Math.max(1,Math.hypot(forward,lateral)/limit);
@@ -638,13 +817,14 @@ function moveShip(dt,thrust,side) {
     driftX+=dx*step;
     driftY+=dy*step;
     speed=Math.hypot(driftX,driftY);
-    if(station.empty() && speed>limit){
+    if(speed>limit && (station.empty() || fleet.id()!==0)){
       driftX*=limit/speed;
       driftY*=limit/speed;
       speed=limit;
     }
     x+=driftX*h;
     y+=driftY*h;
+    career.trace();
     station.burn(speed*h);
   }
 }
@@ -652,7 +832,9 @@ function moveShip(dt,thrust,side) {
 function fly(dt) {
   time += dt;
   let vx = 0, vy = 0, thrust = 0;
-  if (flight !== "free") {
+  if (flight==="destroyed") {
+    speed=0;
+  } else if (flight !== "free") {
     const oldX = x, oldY = y;
     updateManeuver(dt);
     if (dt > 0) {
@@ -675,7 +857,7 @@ function fly(dt) {
   }
   if (document.hidden) return;
   meter.value = auNumber(Math.round(speed));
-  bar.style.width = Math.min(1, speed / 420) * 100 + "%";
+  bar.style.width = Math.min(1, speed / fleet.limit(1)) * 100 + "%";
 
   // O cenário distante se desloca menos que as estrelas próximas.
   const scale = Math.max(width / sky.width, height / sky.height) * 1.07;
@@ -698,19 +880,45 @@ function fly(dt) {
   ctx.globalAlpha = 1;
   ctx.save();
   ctx.translate(width/2, height/2);
-  const size = cameraZoom * Math.min(148, width*0.23, height*0.18) * (1 + 0.38*(1-lift));
+  const size = cameraZoom * Math.min(148, width*0.23, height*0.18) * (1 + 0.08*(1-lift));
   ctx.imageSmoothingQuality = "high";
-  drawCarrier(size);
+  for (const port of outposts) {
+    port.draw(x,y,size/148,dt);
+    port.track(x,y);
+  }
+  drawCarrier(size,dt);
   drawField(size);
   combat.objective();
+  recovery.draw(size/148);
   combat.draw(size/148);
   salvage.draw(size/148);
+  lostCargo.draw(size/148,dt);
   squad.draw(size/148);
+  career.guide(size/148,dt);
+  if(flight==="destroyed"){ctx.restore();return}
   if (assigned) drawLandingPad(size/148);
+  if(flight==="landing"){
+    // Só o trecho do casco e da fumaça entre as duas folhas fica visível.
+    if(bay.opened<1){
+      const gap=bay.w*smooth(bay.opened)*size/148;
+      const halfHeight=bay.h*size/148;
+      ctx.beginPath();
+      ctx.rect(-gap,-halfHeight,2*gap,2*halfHeight);
+      ctx.clip();
+    }
+    ctx.save();
+    ctx.scale(size/148,size/148);
+    drawTouchdown(148*(fleet.model().scale||1));
+    ctx.restore();
+  }
+  // O casco assenta no piso enquanto a sombra se aproxima dele.
+  ctx.translate(0,size*.05*(1-lift));
   ctx.rotate(angle);
-  const hull = size * (0.78 + 0.22*lift);
+  const hull = size * (fleet.model().scale || 1) * (0.78 + 0.22*lift);
   ctx.scale(hull, hull);
   if (flight==="free") drawModeBorder();
+  ctx.save();
+  ctx.globalAlpha=lift;
   const length = thrust > 0 ? 0.42 + 0.05*Math.sin(time*47) : 0.08;
   const flame = ctx.createLinearGradient(0, 0.44, 0, 0.44+length);
   flame.addColorStop(0, "#fff");
@@ -724,6 +932,7 @@ function fly(dt) {
   ctx.lineTo(0, 0.44+length);
   ctx.lineTo(0.065, 0.44);
   ctx.fill();
+  ctx.restore();
   ctx.shadowBlur = 0;
   ctx.shadowColor = "#000c";
   ctx.shadowBlur = 3 + 12*lift;
@@ -739,7 +948,8 @@ function advanceGame() {
   const dt = Math.min((now-last)/1000, 2);
   last = now;
   salvage.checkHour();
-  const frozen = cargo.open || paused || mapDialog.open || radio.open || laser.open;
+  const frozen = cargo.open || paused || mapDialog.open || radio.open || laser.open || recovery.busy();
+  if(recovery.busy()) recovery.tick(now);
   if (laser.open && firing) heatRock(dt);
   if (!paused && !cargo.open && !mapDialog.open && !radio.open && !station.busy()) station.tick(dt);
   combat.tick(dt,now,frozen);
@@ -748,12 +958,13 @@ function advanceGame() {
   mixEffects(frozen || station.inside());
   redraw = false;
 }
-function frame() {
+function frame(now) {
+  if(typeof bridgeUI!=="undefined")bridgeUI.frame(now);
   if (!document.hidden) advanceGame();
   requestAnimationFrame(frame);
 }
-if (!testePiratas) radio.showModal();
-Promise.all([ship.decode(), sky.decode(), carrier.decode(), rock.decode()]).then(() => {
+if (!testePiratas && !testeCobre && !testPort) radio.showModal();
+Promise.all([fleet.loner.decode(),fleet.tug.decode(),fleet.miner.decode(),fleet.hauler.decode(),fleet.fighter.decode(),recovery.image.decode(),sky.decode(),carrier.decode(),landingDeck.decode(),rock.decode(), ...outposts.map(port=>port.hull.decode())]).then(() => {
   last = performance.now();
   // Em abas ocultas o navegador pode suspender requestAnimationFrame.
   setInterval(()=>{ if (document.hidden) advanceGame(); },100);
@@ -777,21 +988,58 @@ nick.onkeydown = e => {
 };
 const greeting = document.querySelector("#greeting");
 const speech = document.querySelector("#speech");
-if (testePiratas) {
-  document.title = "Loner · Teste da missão 02";
-  nickname = "Piloto de teste";
+if (testePiratas || testeCobre || testPort) {
+  nickname = testeTransporte ? "Teste Rota Sul" : testeRaspagem ? "Teste Garra" : testePolicia ? "Teste Sentinela" : testeForja ? "Teste Vesta" : "Piloto de teste";
   document.querySelector("#pilotName").textContent = nickname;
+  levels.load();
   nick.hidden = true;
   next.disabled = false;
-  mission = "complete";
   explainedModes = true;
-  combat.startHunt();
   flight = "free";
   lift = 1;
-  x = combat.base.x;
-  y = combat.base.y + combat.patrolRadius + 400;
-  for(let i=salvage.kits();i<5;i++) salvage.addKit();
-  selectMode(2);
+  if (testeCargas) {
+    document.title="Loner · Teste de cargas da Rota Sul";
+    mission="complete";
+    x=freight.bays[0].x;
+    y=freight.bays[0].y+245;
+    fleet.test(3);
+    lostCargo.seed(x,y);
+    updateObjective();
+  } else if (testeRaspagem) {
+    document.title="Loner · Teste de raspagem";
+    mission="complete";
+    x=scrap.x+2050;
+    y=scrap.y;
+    fleet.test();
+    selectMode(3);
+    recovery.seed(x,y);
+  } else if (testPort) {
+    const port=testPort;
+    document.title = "Loner · Teste da "+port.name;
+    mission="complete";
+    copper=testeForja ? 7 : 0;
+    x=port.x;
+    y=port.y+450;
+    updateObjective();
+  } else if (testeCobre) {
+    fleet.test(2);
+    document.title = "Loner · Teste de mineração";
+    mission = "active";
+    for (const stone of deposits) stone.detected=true;
+    ore=deposits[0];
+    x=ore.x;
+    y=ore.y+210;
+    selectMode(3);
+    updateObjective();
+  } else {
+    document.title = "Loner · Teste da missão 02";
+    mission = "complete";
+    combat.startHunt();
+    x = combat.base.x;
+    y = combat.base.y + combat.patrolRadius + 400;
+    for(let i=salvage.kits();i<5;i++) salvage.addKit();
+    selectMode(2);
+  }
   updateTower();
 }
 radio.oncancel = e => e.preventDefault();
@@ -805,36 +1053,12 @@ next.onclick = () => {
   if (combat.briefing()) return;
   if (mission === "welcome") {
     if (!squad.join(nick.value.trim())) return;
-    mission = "rental";
     nickname = nick.value.trim();
+    levels.load();
     document.querySelector("#pilotName").textContent = nickname;
     nick.hidden = true;
-    greeting.textContent = "Prazer em te conhecer!";
-    next.focus();
-    speech.textContent = "Ouvi um ronco daqui, " + nickname + ". Por um segundo achei que fosse o motor da nave! Vocês, humanos, precisam comer todo dia, né? Se quiser ganhar o jantar, sei de um serviço na Forja.";
-    next.textContent = "Tem algum trabalho pra mim?";
+    career.begin();
     return;
-  }
-  if (mission === "rental") {
-    mission = "story";
-    greeting.textContent = "Seu primeiro trabalho";
-    speech.textContent = "A Forja precisa de uma unidade de cobre pra consertar um painel. O pagamento dá pra cobrir o aluguel da nave e ainda sobra pra uma refeição quente.";
-    next.textContent = "E que nave eu vou pilotar?";
-    return;
-  }
-  if (mission === "story") {
-    mission = "briefing";
-    greeting.textContent = "01 · Cobre para a Forja";
-    speech.textContent = "A Loner E90. É uma das naves que os Oris alugam aqui no hangar. Ela é Tier E em mineração e Tier E em batalha. Tem cobre no campo de asteroides ao norte. Quando voltar, me encontra aqui na Forja. Só preciso de uma unidade. O resto é seu.";
-    next.textContent = "Aceitar missão";
-    return;
-  }
-  if (mission === "briefing") {
-    mission = "active";
-    launch();
-    updateObjective();
-    orePin.setAttribute("visibility", "visible");
-    task.hidden = false;
   }
   radio.close();
 };
@@ -899,6 +1123,29 @@ function drawField(size) {
     mine.hidden=true;
     return;
   }
+  if (fleet.scraper()) {
+    mine.hidden=true;
+    hint.textContent="F · Saquear   /   Modo 3 e H · Raspar";
+    if(mission==="complete") task.querySelector("b").textContent="Garra R1 · Metal × "+metal;
+    return;
+  }
+  if(ship===fleet.hauler){
+    mine.hidden=true;
+    hint.textContent=lostCargo.status();
+    if(mission==="complete")task.querySelector("b").textContent="Rota Sul C1 · Cargas "+lostCargo.count()+"/2";
+    return;
+  }
+  if(!fleet.canMine()){
+    mine.hidden=true;
+    hint.textContent=(fleet.id()===4?"V":"1")+" · Viagem   /   2 · Batalha";
+    if(mission==="complete")task.querySelector("b").textContent=fleet.name()+" · Porão "+salvage.used()+"/"+capacity;
+    return;
+  }
+  if(ore.detected && oreDistance()<=320 && ore.units>salvage.room("Cobre")){
+    mine.hidden=true;
+    hint.textContent="Libere espaço para "+ore.units+" cobres.";
+    return;
+  }
   if (inBelt && ore===belt && miningAvailable() && !needsDelivery()) {
     hint.textContent=mode===3 ? "Procure veios de cobre" : "3 · Ativar mineração";
     mine.hidden=true;
@@ -916,57 +1163,52 @@ function drawField(size) {
   }
   if (mission === "complete") {
     task.querySelector("b").textContent = "✓ Trabalho concluído · Porão " + salvage.used() + "/" + capacity;
-    if (oreDistance()>320 || salvage.used()>=capacity) {
-      hint.textContent = salvage.used()>=capacity ? "Porão cheio" : "I · Inventário";
+    if (oreDistance()>320 || !salvage.room("Cobre")) {
+      hint.textContent = !salvage.room("Cobre") ? "Porão cheio" : "I · Inventário";
       mine.hidden = true;
       return;
     }
-  } else if (mission !== "active") return;
+  } else if (mission !== "active" && mission!=="company") return;
   const near = canMine();
-  const message = formatRange(oreDistance()) + " · " + (near ? "Cobre × 1" : inMiningRange() ? "3 · Ativar mineração" : "Siga o losango amarelo");
+  const message = formatRange(oreDistance()) + " · " + (near ? "Cobre × "+ore.units : inMiningRange() ? "3 · Ativar mineração" : "Siga o losango amarelo");
   if (hint.textContent !== message) hint.textContent = message;
   mine.hidden = !near;
 }
 
-const pulse = document.querySelector("#pulse");
 const abort = document.querySelector("#abort");
 const sample = document.querySelector("#sample").getContext("2d");
-const stock = document.querySelector("#stock");
-const temp = document.querySelector("#temp");
 const timer = document.querySelector("#timer");
-const stable = document.querySelector("#stable");
-const hold = document.querySelector("#hold");
-const chargeBar = document.querySelector("#charge");
-const chargeValue = document.querySelector("#chargeValue");
+const gauge = document.querySelector("#gauge");
+const cutResult = document.querySelector("#cutResult");
+let resultTimeout, learnedCut=false, teaching=false;
+const lessonKey = () => "loner.copper.v1."+nickname.toLowerCase()+career.scope();
 let charge = 0;
 const zone = document.querySelector("#zone");
 let firing = false, beam = false, temperature = 20, elapsed = 0, cut = 0;
 let pointerId = null, aim = null, aligned = false, travel = 0;
 let keyCharging = false, hoverPoint = null;
-const templates = [
-  [[146,175],[174,148],[187,123],[220,109],[240,85],[270,59]],
-  [[150,158],[169,139],[201,136],[224,108],[245,104],[267,75]],
-  [[156,162],[181,148],[197,116],[226,104],[238,82],[265,70]]
+const endpoints = [
+  [[146,175],[270,59]],
+  [[150,158],[267,75]],
+  [[156,162],[265,70]]
 ];
 let path = [], bands = [];
 function randomizeCut() {
-  // Mantém os pontos no interior de cada silhueta.
-  const anchors = templates[ore.oreSprite];
-  const segments = 5+Math.floor(Math.random()*4);
-  const style = Math.floor(Math.random()*4);
-  const sign = Math.random()<0.5 ? -1 : 1;
-  const amplitude = ore.oreSprite===0 ? 8 : 14;
-  path = Array.from({length:segments+1},(_,i)=>{
-    const t = i/segments;
-    const k = Math.min(4,Math.floor(t*5));
-    const curve = [Math.sin(t*Math.PI*2), i%2 ? 1 : -1,
-      Math.sin(t*Math.PI), Math.sin(t*3*Math.PI)][style];
-    const offset = (curve*sign*0.78+Math.random()*0.44-0.22)*amplitude;
-    return anchors[k].map((v,j)=>v+(anchors[k+1][j]-v)*(t*5-k)+offset);
+  const [[x0,y0],[x1,y1]]=endpoints[ore.oreSprite];
+  const dx=x1-x0, dy=y1-y0, length=Math.hypot(dx,dy);
+  // Reta, arco ou S suave. A variação lateral é pequena até no veio mais estreito.
+  const shape=Math.floor(Math.random()*3);
+  const bend=(Math.random()<0.5 ? -1 : 1)*(6+Math.random()*4);
+  const tilt=Math.random()*12-6;
+  const start=0.02+Math.random()*0.06, end=0.98-Math.random()*0.06;
+  path=Array.from({length:17},(_,i)=>{
+    const t=i/16, along=start+(end-start)*t;
+    const offset=tilt*(2*t-1)+bend*Math.sin(shape*Math.PI*t)/(shape || 1);
+    return [x0+dx*along-dy*offset/length,y0+dy*along+dx*offset/length];
   });
   if (Math.random()<0.5) path.reverse();
-  bands = [240+Math.floor(Math.random()*11)*10,430+Math.floor(Math.random()*11)*10];
-  if (Math.random()<0.5) bands.reverse();
+  bands=teaching ? [260,480] : [240+Math.random()*70,450+Math.random()*60];
+  if (!teaching && Math.random()<0.5) bands.reverse();
 }
 const targetHeat = () => bands[cut<0.5 ? 0 : 1];
 function cutPosition() {
@@ -980,8 +1222,8 @@ function drawCut() {
   const g = sample;
   const {points,segment,px,py} = cutPosition();
   g.save();
-  g.scale(2,2);
-  g.clearRect(0,0,420,220);
+  g.setTransform(3,0,0,3,-210,0);
+  g.clearRect(70,0,280,220);
   drawStone(g,{sprite:ore.oreSprite},210,110,219);
   g.lineJoin = "round";
   g.lineCap = "round";
@@ -992,6 +1234,15 @@ function drawCut() {
   g.lineWidth = 2;
   g.stroke();
   g.setLineDash([]);
+  if (cut<0.5) {
+    g.save();
+    g.translate(...points[(points.length-1)/2]);
+    g.rotate(Math.PI/4);
+    g.fillStyle="#112636";
+    g.fillRect(-3,-3,6,6);
+    g.strokeRect(-3,-3,6,6);
+    g.restore();
+  }
   g.beginPath();
   for(let i=0;i<=segment;i++) g.lineTo(...points[i]);
   g.lineTo(px,py);
@@ -1020,56 +1271,73 @@ function drawCut() {
   g.shadowColor = temperature>650 ? "red" : "#54faff";
   g.strokeStyle = temperature>650 ? "#ff7047" : "#8efbff";
   g.lineWidth = 2.5;
-  if (cut === 0 && !beam) {
-    g.fillStyle = "#8efbff";
-    g.font = "bold 12px Arial";
-    g.textAlign = px<210 ? "right" : "left";
-    g.fillText("INÍCIO",px+(px<210 ? -15 : 15),py+4);
+  if (gauge.classList.contains("ready") && aligned) g.strokeStyle="#6affca";
+  if (!beam) {
+    g.fillStyle="#8efbff";
+    g.beginPath();
+    g.arc(px,py,3,0,Math.PI*2);
+    g.fill();
   }
   g.beginPath();
   g.arc(px,py,9,0,Math.PI*2);
   g.stroke();
   g.restore();
 }
+function coachCut(low,ready) {
+  if (!teaching) return;
+  let tip;
+  if (!beam) tip = "Posicione o mouse no círculo azul e segure E ou o botão esquerdo.";
+  else if (temperature>low+200) tip = "Solte o botão ou a tecla e espere a agulha voltar à faixa.";
+  else if (!aligned) tip = "Volte com o mouse ao círculo. É dali que o corte continua.";
+  else if (!ready) tip = (cut>=0.5 ? "A faixa mudou! " : "")+"Segure para aquecer até a agulha entrar na faixa azul.";
+  else if (temperature>low+155 && (keyCharging || pointerId!==null))
+    tip = "Solte para esfriar e continue seguindo a linha enquanto a faixa estiver verde.";
+  else if (!keyCharging && pointerId===null && charge<0.35)
+    tip = "Segure E ou o botão esquerdo para recarregar o laser.";
+  else tip = cut>=0.5 ? "Siga até a ponta do pontilhado para coletar o cobre." :
+    "Faixa verde! Siga o pontilhado devagar até o losango e pare ali. A faixa vai mudar.";
+  if (feedback.textContent!==tip) feedback.textContent=tip;
+}
 function showHeat() {
-  timer.textContent = "Tempo · "+(copperTimeLimit-elapsed).toFixed(1).replace(".",",")+" s";
-  stable.textContent = "Corte · "+Math.floor(cut*100)+"%";
-  hold.value = cut;
-  chargeBar.value = charge;
-  chargeValue.textContent = Math.ceil(charge*100)+"%";
-  temp.textContent = Math.floor(temperature)+" °C";
+  timer.value=copperTimeLimit-elapsed;
+  timer.classList.toggle("urgent",timer.value<6);
   needle.style.left = Math.min(100,temperature/8)+"%";
   const low = targetHeat();
   zone.style.left = low/8+"%";
-  zone.style.width = "25%";
+  const ready=temperature>=low && temperature<=low+200;
+  gauge.classList.toggle("ready",ready);
+  gauge.setAttribute("aria-valuenow",Math.round(temperature));
+  coachCut(low,ready);
   drawCut();
 }
 
 function startMining() {
-  if (!canMine() || laser.open || salvage.used()>=capacity) return;
+  if (!canMine() || laser.open) return;
   stopShip();
   redraw = true;
   keys.clear();
   controls.forEach(el => el.classList.remove("active"));
   temperature = 20;
   elapsed = cut = 0;
+  if (!testeCobre && !learnedCut) {
+    try { learnedCut=pilotStore.getItem(lessonKey())==="1"; } catch {}
+  }
+  teaching=!learnedCut;
+  feedback.hidden=!teaching;
+  if (!teaching) feedback.textContent="";
+  timer.hidden=teaching;
+  cutResult.hidden=true;
   randomizeCut();
   releaseBeam();
-  pulse.textContent = "Laser em espera";
-  stock.textContent = "Cobre × 1  ·  Porão "+salvage.used()+" / "+capacity;
-  feedback.textContent = "Comece pelo círculo azul. A faixa muda na metade.";
   showHeat();
   laser.showModal();
 }
 mine.onclick = startMining;
 abort.onclick = () => laser.close();
-laser.oncancel = e => { if (firing) e.preventDefault(); };
+laser.oncancel = e => { if (firing && !teaching) e.preventDefault(); };
 function cursorPoint(e) {
-  // O canvas usa object-fit: contain e pode ter margens internas.
   const box = sample.canvas.getBoundingClientRect();
-  const scale = Math.min(box.width/420,box.height/220);
-  return [210+(e.clientX-box.left-box.width/2)/scale,
-    110+(e.clientY-box.top-box.height/2)/scale];
+  return [70+(e.clientX-box.left)*280/box.width,(e.clientY-box.top)*220/box.height];
 }
 function releaseBeam() {
   charge = 0;
@@ -1083,33 +1351,27 @@ function chargeWithKey() {
   const {px,py}=cutPosition();
   const point=hoverPoint || [px,py];
   const onPath=Math.hypot(point[0]-px,point[1]-py)<=12;
-  if (!beam && !onPath) {
-    feedback.textContent="Posicione o mouse no círculo azul e segure E.";
-    return;
-  }
+  if (!beam && !onPath) return;
   keyCharging=true;
   aim=point;
   aligned=onPath;
   charge=Math.max(charge,0.08);
   firing=beam=true;
-  abort.disabled=true;
+  abort.disabled=!teaching;
 }
 sample.canvas.onpointerdown = e => {
   if (!ore.units || pointerId !== null || e.button !== 0) return;
   const {px,py} = cutPosition();
   const point = cursorPoint(e);
   const onPath = Math.hypot(point[0]-px,point[1]-py)<=12;
-  if (!beam && !onPath) {
-    feedback.textContent = "No círculo, clique ou segure E para começar.";
-    return;
-  }
+  if (!beam && !onPath) return;
   sample.canvas.setPointerCapture(e.pointerId);
   pointerId = e.pointerId;
   aim = point;
   aligned = onPath;
   charge = Math.max(charge,0.08);
   firing = beam = true;
-  abort.disabled = true;
+  abort.disabled = !teaching;
 };
 sample.canvas.onpointermove = e => {
   hoverPoint=cursorPoint(e);
@@ -1120,10 +1382,10 @@ sample.canvas.onpointermove = e => {
   const dx = aim[0]-px, dy = aim[1]-py;
   const distance = Math.hypot(dx,dy);
   if (!aligned) {
-    aligned = distance <= 6;
+    aligned = distance <= 11;
     return;
   }
-  if (distance>13) {
+  if (distance>17) {
     aligned = false;
     return;
   }
@@ -1139,8 +1401,10 @@ sample.canvas.onpointermove = e => {
   if (advance <= 0) return;
   travel -= advance;
   const n = points.length-1;
-  cut = Math.min((segment+1)/n,cut+advance/(n*length));
-  if (cut>0.995 && Math.hypot(aim[0]-a,aim[1]-b)<7) cut=1;
+  const limit = cut<0.5 ? 0.5 : 1;
+  const [tx,ty] = points[n*limit];
+  cut = Math.min(limit,cut+advance/(n*length));
+  if (limit-cut<0.03 && Math.hypot(aim[0]-tx,aim[1]-ty)<6) cut=limit;
   if (cut===1) finishAttempt(true);
 };
 function stopCharging(e) {
@@ -1157,23 +1421,21 @@ sample.canvas.oncontextmenu = e => e.preventDefault();
 addEventListener("blur",()=>{ pointerId = null; keyCharging=false; });
 
 function heatRock(dt) {
-  dt = Math.min(dt,copperTimeLimit-elapsed);
-  elapsed += dt;
+  if (!teaching) {
+    dt = Math.min(dt,copperTimeLimit-elapsed);
+    elapsed += dt;
+  }
   const charging = keyCharging || pointerId !== null;
   if (beam) {
     charge = Math.max(0,Math.min(1,charge+dt*(charging ? 0.85 : -0.25)));
     if (!charge) releaseBeam();
   }
-  const heating = ore.heat*(temperature<targetHeat() ? 1 : 0.32);
+  const heating = ore.heat*(temperature<targetHeat() ? 1 : 0.12);
   temperature = Math.max(20,temperature+dt*(charging ? heating : beam ? -95 : -155));
+  if (teaching) temperature=Math.min(temperature,760);
   const low = targetHeat();
   const safe = temperature>=low && temperature<=low+200;
-  travel = safe && beam && aligned ? Math.min(5,travel+dt*55) : 0;
-  feedback.textContent = !beam ? "Recarregue no círculo azul." :
-    temperature>low+200 ? (charging ? "Solte para esfriar!" : "Aguarde a faixa azul.") :
-    !aligned ? "Devagar! Volte ao círculo azul." :
-    safe ? "Siga o pontilhado devagar." : "Aqueça até a faixa azul.";
-  pulse.textContent = charging ? "Carregando" : beam ? "Laser ativo" : "Sem potência";
+  travel = safe && beam && aligned ? Math.min(12,travel+dt*78) : 0;
   showHeat();
   if (cut>=1 || temperature>=800 || elapsed>=copperTimeLimit) finishAttempt(cut>=1);
 }
@@ -1182,22 +1444,38 @@ function finishAttempt(success) {
   firing = false;
   releaseBeam();
   abort.disabled = false;
-  pulse.textContent = "Rocha esgotada";
+  const yieldCount=ore.units;
   ore.units = 0;
-  if (success) copper++;
-  feedback.textContent = success ? "Corte completo! +1 cobre" :
-    (temperature>=800 ? "Superaquecimento" : "Tempo esgotado")+" · 1 cobre perdido";
-  stock.textContent = "Porão · "+salvage.used()+" / "+capacity;
-  showHeat();
+  if (success) {
+    copper+=yieldCount;
+    if(ore.starter)career.finish(2);
+    else if(yieldCount>0)levels.gain(2,40);
+    learnedCut=true;
+    if (!testeCobre) {
+      try { pilotStore.setItem(lessonKey(),"1"); } catch {}
+    }
+  }
+  cutResult.textContent=success ? "+"+yieldCount+" cobre" : (temperature>=800 ? "Superaquecimento" : "Tempo esgotado")+" · Veio perdido";
+  cutResult.hidden=false;
+  clearTimeout(resultTimeout);
+  resultTimeout=setTimeout(()=>cutResult.hidden=true,2400);
   redraw = true;
   if (mission==="active") updateObjective();
+  if(!success && ore.starter && career.active()){
+    ore.units=yieldCount;
+    cutResult.textContent="Tente novamente no mesmo veio";
+    laser.close();
+    return;
+  }
   deposits.splice(deposits.indexOf(ore),1);
   ore.detected=false;
   pendingOre.push(Date.now()+(40+Math.random()*50)*60000);
-  abort.focus();
+  laser.close();
 }
 
 laser.onclose = () => {
+  firing=false;
+  releaseBeam();
   ore = nearestDeposit();
   redraw = true;
 };

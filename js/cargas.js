@@ -7,8 +7,21 @@ const salvage = (() => {
   const hour = 3600000;
   let expires = Date.now()+hour, current = null, soups = 0;
   const kit="Microrrobôs";
+  const ingot="Barra de cobre";
+  const plate="Chapa de metal";
+  const parcel="Encomenda";
   let robots=2,repairing=false;
-  const used = ()=>copper+soups+robots;
+  const stackable=item=>item==="Cobre" || item==="Metal";
+  const typeOf=entry=>entry?.kind || entry;
+  const amount=entry=>entry?.qty || 1;
+  const stacks=n=>Math.ceil(n/200);
+  const used = ()=>stacks(copper)+stacks(metal)+soups+robots+bars+plates+Number(freight.loaded());
+  function room(item) {
+    const free=capacity-used();
+    if (!stackable(item)) return free;
+    const n=item==="Metal"?metal:copper;
+    return (free+stacks(n))*200-n;
+  }
   function addKit(){
     if(used()>=capacity) return false;
     robots++;
@@ -41,7 +54,7 @@ const salvage = (() => {
     if (now<expires) return;
     expires += hour*(1+Math.floor((now-expires)/hour));
     boxes = spawn(boxes);
-    if (current?.storage) return;
+    if (current?.storage || current?.wreck) return;
     if (current && cargo.open) cargo.close();
     current = null;
     prompt.hidden = true;
@@ -84,13 +97,16 @@ const salvage = (() => {
   const foods = new Set(["Sopa"]);
   let saved = true;
   function storage(key,name,size,foodOnly) {
-    if (testePiratas) key+=".testePiratas";
+    if (testMode) key+=testePiratas?".testePiratas":"."+testMode;
     if (squad.online) key+="."+nickname.toLowerCase().normalize("NFC");
+    key+=career.scope();
     const items = Array(size).fill(null);
     try {
-      const data = JSON.parse(localStorage.getItem(key));
+      const data = JSON.parse(pilotStore.getItem(key));
       if (Array.isArray(data)) items.forEach((_,i)=>{
-        if (foods.has(data[i]) || (!foodOnly && ["Cobre",kit].includes(data[i]))) items[i]=data[i];
+        if (foods.has(data[i]) || (!foodOnly && ["Cobre",kit,ingot,plate].includes(data[i]))) items[i]=data[i];
+        const entry=data[i];
+        if(!foodOnly && stackable(entry?.kind) && Number.isInteger(entry.qty) && entry.qty>0 && entry.qty<=200) items[i]=entry;
       });
     } catch { saved=false; }
     return {storage:key,name,items,foodOnly};
@@ -98,33 +114,65 @@ const salvage = (() => {
   let chest,fridge;
   function saveStorage() {
     try {
-      localStorage.setItem(current.storage,JSON.stringify(current.items));
+      pilotStore.setItem(current.storage,JSON.stringify(current.items));
       saved=true;
     } catch { saved=false; }
   }
   function inventory(box) {
     chest ??= storage("loner.chest.v1","Baú",25,false);
     fridge ??= storage("loner.fridge.v1","Geladeira",10,true);
-    current = box==="chest" ? chest : box==="fridge" ? fridge : boxes.includes(box) ? box : null;
+    current = box==="chest" ? chest : box==="fridge" ? fridge : boxes.includes(box) || box?.wreck ? box : null;
     el("cargo").classList.toggle("storing",!!current?.storage);
     el("cargo").classList.toggle("looting",!!current);
     panel.hidden = !current;
-    // Conservar os espaços escolhidos mesmo após vendas, mineração e entrega.
-    const left = {Cobre:copper,Sopa:soups,[kit]:robots};
-    for (let i=0;i<capacity;i++) {
-      const item = layout[i];
-      if (left[item]) left[item]--;
-      else layout[i] = null;
-    }
-    for (const item of Object.keys(left)) {
-      for (let i=0;i<left[item];i++) layout[layout.indexOf(null)] = item;
-    }
+    syncLayout();
     render();
   }
+  function syncLayout() {
+    if(layout.length>capacity)layout.length=capacity;
+    const left = {Cobre:copper,Metal:metal,Sopa:soups,[kit]:robots,[ingot]:bars,[plate]:plates,[parcel]:Number(freight.loaded())};
+    function take(kind){
+      if(!left[kind]) return null;
+      if(stackable(kind)){
+        const qty=Math.min(200,left[kind]);
+        left[kind]-=qty;
+        return {kind,qty};
+      }
+      left[kind]--;
+      return kind;
+    }
+    for (let i=0;i<capacity;i++) {
+      const kind=typeOf(layout[i]);
+      if(stackable(kind)) continue;
+      layout[i]=take(kind);
+    }
+    // Preserva a posição de cada pilha, inclusive após uma troca manual.
+    for(const kind of ["Cobre","Metal"]){
+      const indices=layout.map((e,i)=>typeOf(e)===kind?i:-1).filter(i=>i>=0);
+      if(indices.length===stacks(left[kind]) && indices.reduce((n,i)=>n+amount(layout[i]),0)===left[kind]) {
+        left[kind]=0;
+      } else for(const i of indices) layout[i]=take(kind);
+    }
+    for (const item of Object.keys(left)) {
+      while(left[item]>0 && layout.includes(null)) layout[layout.indexOf(null)] = take(item);
+    }
+  }
   function itemIcon(item) {
-    if (item==="Cobre" || item===kit) {
+    if(item==="CR" || item==="Tanque" || item==="Carga"){
+      const img=new Image();
+      img.src=item==="CR"?"imagens/itens/creditos.svg":item==="Carga"?"imagens/itens/carga-perdida.svg":"imagens/itens/bomba.png";
+      img.alt="";
+      return img;
+    }
+    if (item==="Metal" || item===plate) {
+      const img=new Image();
+      img.src=item===plate?"imagens/itens/chapa.svg":"imagens/itens/metal.svg";
+      img.alt=""; img.draggable=false;
+      return img;
+    }
+    if (item==="Cobre" || item===kit || item===ingot || item===parcel) {
       const img = new Image();
-      img.src=item===kit?"imagens/itens/microrrobos.svg":"imagens/itens/cobre.png";
+      img.src=item===parcel?"imagens/itens/encomenda.svg":item===ingot?"imagens/itens/barra.svg":item===kit?"imagens/itens/microrrobos.svg":"imagens/itens/cobre.png";
       img.alt="";
       img.draggable=false;
       return img;
@@ -138,10 +186,37 @@ const salvage = (() => {
     if (repairing || !cargo.open || !current || (fromShip && !current.storage)) return;
     const source=fromShip ? layout : current.items;
     const dest=fromShip ? current.items : layout;
-    const item=source[index];
+    const entry=source[index], item=typeOf(entry);
     if (!item) return;
+    if (item===parcel) {
+      el("lootHint").textContent="A encomenda deve permanecer no porão até a entrega.";
+      return;
+    }
     if (fromShip && current.foodOnly && !foods.has(item)) {
       el("lootHint").textContent="A geladeira aceita somente alimentos.";
+      return;
+    }
+    if (stackable(item)) {
+      let left=amount(entry);
+      for (let i=0;i<dest.length && left;i++) {
+        if(typeOf(dest[i])!==item) continue;
+        const n=Math.min(left,200-amount(dest[i]));
+        dest[i]={kind:item,qty:amount(dest[i])+n};
+        left-=n;
+      }
+      if(left){
+        const pos=slot!=null && dest[slot]===null ? slot : dest.indexOf(null);
+        if(pos>=0){ dest[pos]={kind:item,qty:left};left=0; }
+      }
+      const moved=amount(entry)-left;
+      if(!moved){el("lootHint").textContent="Sem espaço disponível.";return}
+      if(left) source[index]={kind:item,qty:left};
+      else if(current.storage) source[index]=null;
+      else source.splice(index,1);
+      const delta=fromShip?-moved:moved;
+      if(item==="Cobre") copper+=delta;
+      else metal+=delta;
+      afterTransfer();
       return;
     }
     if (slot==null || dest[slot]!==null) slot=dest.indexOf(null);
@@ -153,10 +228,15 @@ const salvage = (() => {
     else source.splice(index,1);
     dest[slot]=item;
     const change=fromShip ? -1 : 1;
-    if (item==="Cobre") copper+=change;
+    if(item===ingot) bars+=change;
+    else if(item===plate) plates+=change;
     else if(item===kit) robots+=change;
     else soups+=change;
+    afterTransfer();
+  }
+  function afterTransfer(){
     if (current.storage) saveStorage();
+    if (current.wreck && !current.items.length) current.looted=true;
     if (mission==="active") updateObjective();
     redraw=true;
     render();
@@ -203,6 +283,17 @@ const salvage = (() => {
     const text="Casco "+hp+"/22 · "+(busy?"Reparo "+Math.floor(elapsed)+"/8 s":hp===22?"Casco intacto":!robots?"Compre na Forja":"+1 por segundo por 8 s");
     if(readout.textContent!==text) readout.textContent=text;
   }
+  function appendItem(cell,entry){
+    const kind=typeOf(entry);
+    cell.append(itemIcon(kind),kind);
+    if(stackable(kind)){
+      const badge=document.createElement("b");
+      badge.className="stackCount";
+      badge.textContent="×"+amount(entry);
+      cell.append(badge);
+      cell.title=kind+" · "+amount(entry)+" / 200";
+    }
+  }
   function render() {
     clearDrag();
     slots.replaceChildren();
@@ -214,14 +305,14 @@ const salvage = (() => {
       cell.append(number);
       if (item) {
         cell.className="loaded";
-        cell.append(itemIcon(item),item);
+        appendItem(cell,item);
         draggable(cell,true,index);
       }
       slots.append(cell);
     });
     el("count").textContent=used()+" / "+capacity+" espaços";
     el("cargoFill").style.width=used()/capacity*100+"%";
-    el("balance").textContent=station.stats()+" · "+(mission==="complete" ? "Trabalho concluído" : "Cobre para a Forja · "+Math.min(copper,jobTarget)+" / "+jobTarget);
+    el("balance").textContent=station.stats()+" · "+(career.active()?career.label():mission==="complete" ? "Trabalho concluído" : "Cobre para a Forja · "+Math.min(copper,jobTarget)+" / "+jobTarget);
     el("eatSoup").hidden=!soups;
     el("eatSoup").textContent="Tomar sopa × "+soups;
     el("repairHull").textContent="R · Microrrobôs × "+robots;
@@ -230,20 +321,21 @@ const salvage = (() => {
     const storing=!!current.storage;
     const size=storing ? current.items.length : 9;
     const count=current.items.filter(Boolean).length;
-    el("cacheName").textContent=storing ? current.name : "Contêiner "+current.name;
+    el("cacheName").textContent=current.wreck ? "Destroços · Pirata Nv. 1" : storing ? current.name : "Contêiner "+current.name;
     el("remaining").textContent=count+" / "+size;
     el("lootHint").textContent=storing
       ? (!saved ? "Armazenamento local indisponível. Os itens duram só nesta sessão." :
          (current.foodOnly ? "Somente alimentos. " : "")+"Clique ou arraste para guardar e retirar.")
-      : !count ? "Contêiner vazio" : used()>=capacity ? "Porão cheio" : "Arraste para o porão ou clique para recolher.";
+      : !count ? (current.wreck ? "Saque concluído. Pressione I para fechar." : "Contêiner vazio") :
+        current.items.some(e=>room(typeOf(e))>0) ? "Arraste para o porão ou clique para recolher." : "Porão cheio";
     grid.replaceChildren();
     for (let i=0;i<size;i++) {
       const item=current.items[i];
       const cell=document.createElement(item ? "button" : "div");
       cell.dataset.slot=i;
       if (item) {
-        cell.append(itemIcon(item),item);
-        cell.disabled=used()>=capacity;
+        appendItem(cell,item);
+        cell.disabled=room(typeOf(item))<=0;
         if (!cell.disabled) draggable(cell,false,i);
       }
       grid.append(cell);
@@ -293,5 +385,54 @@ const salvage = (() => {
     if (!el("cargo").open) current=null;
     clearDrag();
   });
-  return {init,used,inventory,openNearby,draw,checkHour,addKit,repair,updateRepair,kits:()=>robots};
+  function receiveLoot(items){
+    const qty=kind=>items.find(i=>i.kind===kind)?.qty||0;
+    const raw=qty("Cobre"),scrap=qty("Metal");
+    const needed=stacks(copper+raw)-stacks(copper)+stacks(metal+scrap)-stacks(metal)
+      +qty("Sopa")+qty(kit)+qty(ingot)+qty(plate);
+    if(used()+needed>capacity)return false;
+    copper+=raw;metal+=scrap;soups+=qty("Sopa");robots+=qty(kit);bars+=qty(ingot);plates+=qty(plate);
+    if(mission==="active")updateObjective();
+    return true;
+  }
+  let lastQuick="",moving=null;
+  function quickInventory(){
+    if(cargo.open || moving!==null)return;
+    const signature=[capacity,copper,metal,soups,robots,bars,plates,freight.loaded()].join("/");
+    if(lastQuick===signature)return;
+    lastQuick=signature;
+    syncLayout();
+    const grid=el("quickSlots");
+    grid.replaceChildren();
+    layout.forEach((entry,index)=>{
+      const cell=document.createElement("button");
+      const kind=typeOf(entry);
+      cell.title=kind?kind+" · "+amount(entry):"Espaço "+(index+1);
+      cell.setAttribute("aria-label",cell.title);
+      cell.onclick=()=>toggleCargo();
+      if(kind){
+        cell.append(itemIcon(kind));
+        if(stackable(kind)){
+          const n=document.createElement("b");
+          n.textContent=amount(entry);
+          cell.append(n);
+        }
+        cell.draggable=true;
+        cell.ondragstart=e=>{moving=index;e.dataTransfer.setData("text/plain",kind)};
+        cell.ondragend=()=>{moving=null};
+      }
+      cell.ondragover=e=>{if(moving!==null)e.preventDefault()};
+      cell.ondrop=e=>{
+        if(moving===null)return;
+        e.preventDefault();
+        [layout[index],layout[moving]]=[layout[moving],layout[index]];
+        moving=null;
+        lastQuick="";
+        quickInventory();
+      };
+      grid.append(cell);
+    });
+  }
+  el("cargo").addEventListener("close",()=>{lastQuick=""});
+  return {init,used,room,itemIcon,inventory,quickInventory,openNearby,draw,checkHour,addKit,repair,updateRepair,receiveLoot,kits:()=>robots};
 })();

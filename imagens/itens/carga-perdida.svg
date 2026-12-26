@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+<defs>
+ <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#fff5df"/><stop offset=".5" stop-color="#bab9ae"/><stop offset="1" stop-color="#686b79"/></linearGradient>
+ <linearGradient id="red" x2="0" y2="1"><stop stop-color="#d76153"/><stop offset=".6" stop-color="#962539"/><stop offset="1" stop-color="#491728"/></linearGradient>
+</defs>
+<g stroke="#191929" stroke-width="3" stroke-linejoin="round">
+ <path fill="#37394a" d="M4 21 14 11H82L92 21V75L82 85H14L4 75Z"/>
+ <path fill="url(#steel)" d="M6 22 15 13H81L90 22V66L81 75H15L6 66Z"/>
+ <path fill="url(#red)" d="M19 13H77V74H19Z"/>
+ <path stroke="#521f2e" d="M27 17V70M69 17V70"/>
+ <path fill="#112337" d="M6 39H90V51H6Z"/>
+ <path fill="#702438" d="M31 27H65V55L48 65 31 55Z"/>
+</g>
+<path fill="#ffedc7" d="m48 34 11 6-11 6-11-6zm-11 9 10 6v10l-10-6zm22 0-10 6v10l10-6z"/>
+<path stroke="#56faff" stroke-width="4" d="M9 45H26M70 45H87"/>
+<path stroke="#ffbb4d" stroke-width="3" d="M15 79H27M69 79H81"/>
+</svg>

@@ -5,6 +5,20 @@ const combat=(()=>{
   const hud=document.querySelector("#battleHud");
   const skills=document.querySelector("#skills"),attack=document.querySelector("#autoAttack"),heal=document.querySelector("#healSkill");
   const kitBadge=heal.querySelector("small");
+  const burstSkill=document.querySelector("#burstSkill");
+  burstSkill.onclick=burst;
+  function burst(){
+    if(fleet.id()!==4 || flight!=="free" || paused || state.burstDelay>0 || document.querySelector("dialog[open]"))return;
+    selectMode(2);
+    if(selected<0)selectNearest();
+    const target=pirateById(selected);
+    if(!target?.hp || range(target)>world.reach)return;
+    const data=input(performance.now());
+    data.push(1);
+    if(squad.online)return squad.burst(data);
+    world.input(1,data);
+    receive(world.snapshot(1));
+  }
   attack.onclick=()=>{
     if(flight!=="free" || paused) return;
     selectMode(2);
@@ -20,6 +34,11 @@ const combat=(()=>{
     const free=flight==="free";
     if(skills.hidden===free) skills.hidden=!free;
     if(!free) return;
+    burstSkill.hidden=fleet.id()!==4;
+    if(!burstSkill.hidden){
+      burstSkill.disabled=state.burstDelay>0;
+      countdown(burstSkill,state.burstDelay);
+    }
     const kits=salvage.kits();
     const ready=!working && kits>0 && state.hp>0 && state.hp<22;
     if(heal.disabled===ready) heal.disabled=!ready;
@@ -31,7 +50,7 @@ const combat=(()=>{
   }
   let phase="locked",selected=-1,received=0,losses=0;
   let state={hp:22,kills:0,pirates:[],shots:[],bursts:[]};
-  let lastShot=0,lastHull=22;
+  let lastShot=0;
   let rescued=false;
   const preview=document.querySelector("#repairPreview");
   document.querySelector("#damageMin").textContent=world.damageRange.min;
@@ -53,41 +72,27 @@ const combat=(()=>{
       next.disabled=false;
       if(amount || state.hp>0){
         rescued=false;
+        fleet.arrive();
         radio.close();
       }
     });
     return true;
   }
-  function laserSound(shot){
-    if(document.hidden || !document.hasFocus() || audioContext.state!=="running") return;
-    const dx=shot.x-x,dist=Math.hypot(dx,shot.y-y);
-    const level=0.19/(1+(dist/860)**2);
-    const pan=audioContext.createStereoPanner();
-    pan.pan.value=Math.max(-0.8,Math.min(0.8,dx/850));
-    pan.connect(audioContext.destination);
-    const now=audioContext.currentTime;
-    // Um ataque metálico curto e uma cauda que desce de frequência.
-    function pulse(type,from,to,length,volume,delay=0){
-      const osc=audioContext.createOscillator(),gain=audioContext.createGain();
-      const start=now+delay;
-      osc.type=type;
-      osc.frequency.setValueAtTime(from,start);
-      osc.frequency.exponentialRampToValueAtTime(to,start+length);
-      gain.gain.setValueAtTime(0,start);
-      gain.gain.linearRampToValueAtTime(level*volume,start+0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0001,start+length);
-      osc.connect(gain).connect(pan);
-      osc.start(start);osc.stop(start+length);
-    }
-    if(shot.owner){
-      pulse("triangle",1760,145,0.31,1);
-      pulse("sine",2900,700,0.09,0.34);
-      pulse("sine",970,110,0.28,0.4,0.042);
-    }else{
-      pulse("sawtooth",690,82,0.28,0.56);
-      pulse("triangle",420,54,0.4,0.9);
-      pulse("square",1020,190,0.13,0.16,0.025);
-    }
+  let lastBurst=0,rescueDelay=0;
+  const weapons={
+    player:new Audio("audio/wav/tiro-nave.wav"),
+    pirate:new Audio("audio/wav/tiro-pirata.wav"),
+    blast:new Audio("audio/wav/explosao-nave.wav")
+  };
+  for(const clip of Object.values(weapons))clip.preload="auto";
+  function combatSound(event,type){
+    if(document.hidden || !document.hasFocus())return;
+    const clip=weapons[type];
+    const voice=clip.paused?clip:clip.cloneNode();
+    const level=type==="blast" ? .63 : type==="pirate" ? .78 : .52;
+    voice.volume=level/(1+(range(event)/1200)**2);
+    voice.currentTime=0;
+    voice.play().catch(()=>{});
   }
   function sound(start,end,seconds,volume){
     if(!document.hasFocus() || audioContext.state!=="running") return;
@@ -102,15 +107,8 @@ const combat=(()=>{
   }
   const distance=()=>Math.hypot(base.x-x,base.y-y);
   const tracking=()=>phase==="hunt" && !assigned;
-  let discoveryKey,known=false;
-  function discovered(){
-    if(!nickname) return false;
-    if(!discoveryKey){
-      discoveryKey="loner.piratas.v1."+nickname.trim().normalize("NFC").toLowerCase()+(testePiratas?".teste":"");
-      try { known=localStorage.getItem(discoveryKey)==="1"; } catch {}
-    }
-    return known;
-  }
+  let known=false;
+  const discovered=()=>known || career.knows("piratas");
   function startHunt(){ phase="hunt"; }
   function briefing(){
     if(phase==="thanks"){
@@ -135,32 +133,42 @@ const combat=(()=>{
     selected=target?.i ?? -1;
   }
   function stop(){selected=-1}
+  const pirateById=id=>state.pirates.find(b=>b.i===id);
   function input(now){
-    const active=flight==="free" && !paused && !cargo.open && !radio.open && !mapDialog.open && !laser.open;
+    const active=flight==="free" && !paused && !cargo.open && !radio.open && !mapDialog.open && !laser.open && !recovery.busy();
     if(mode!==2 || flight!=="free")stop();
-    return [x,y,angle,lift,Number(flight==="docked"),now%90000000,Number(active),selected,Number(phase==="hunt")];
+    const guard=career.ambush();
+    return [x,y,angle,lift,Number(flight==="docked" || flight==="destroyed"),now%90000000,Number(active),selected,Number(phase==="hunt"),fleet.hullId(),...(guard?[guard.x,guard.y]:[])];
   }
   function receive(data){
+    if(data.hullId!==fleet.hullId())return;
+    recovery.remember(data.wrecks);
     received=performance.now();
     for(const s of data.discharges || []){
       if(s.id<=lastShot)continue;
       lastShot=s.id;
-      laserSound(s);
+      combatSound(s,s.owner?"player":"pirate");
     }
-    if(data.hp<lastHull || data.kills>state.kills) sound(155,28,0.35,0.2);
-    lastHull=data.hp;
+    for(const burst of data.bursts){
+      if(burst.id<=lastBurst)continue;
+      lastBurst=burst.id;
+      combatSound(burst,"blast");
+    }
+    if(state.hullId===data.hullId && data.hp>0 && data.hp<state.hp)sound(155,28,0.35,0.2);
+    const kills=(data.baseKills||0)-(state.baseKills||0);
+    if(kills>0)levels.gain(4,kills*20);
+    if(kills>0 || data.pirates.some(p=>p.center && !p.hp && pirateById(p.i)?.hp))
+      bridgeUI.log("Nave pirata destruída.",2);
     state=data;
-    if(!state.pirates[selected]?.hp)stop();
+    if(!pirateById(selected)?.hp)stop();
+    const guard=pirateById(3);
+    if(guard?.hp===0)career.cleared(guard.center);
     if(data.losses>losses && flight==="free"){
+      recovery.close();
       stop();releaseControls();assigned=null;
-      stopShip();lift=angle=0;x=bay.x;y=bay.y;
-      flight="docked";scanning=false;
-      station.enter();
-      greeting.textContent="Resgate dos Oris";
-      rescued=true;
-      speech.textContent="Rebocamos a Loner até o hangar. Sua carga está intacta. Use nosso kit de emergência para recuperar 8 pontos de casco. A Forja vende mais microrrobôs.";
-      next.textContent="Ativar microrrobôs dos Oris · Grátis";
-      radio.showModal();
+      stopShip();scanning=false;
+      flight="destroyed";
+      rescueDelay=world.blastDuration;
     }
     losses=data.losses;
     if(data.kills>=3 && phase==="hunt"){
@@ -169,16 +177,28 @@ const combat=(()=>{
     }
   }
   function tick(dt,now,frozen){
-    if(flight==="free" && nickname && !discovered() && state.pirates.some(b=>b.hp>0 && range(b)<=world.reach)){
+    if(flight==="destroyed" && !frozen && (rescueDelay-=dt)<=0){
+      lift=angle=0;x=bay.x;y=bay.y;
+      flight="docked";
+      station.enter({rescue:true});
+      greeting.textContent="Resgate dos Oris";
+      rescued=true;
+      speech.textContent="Rebocamos sua nave até o hangar. Sua carga está intacta. Use nosso kit de emergência para recuperar 8 pontos de casco. A Forja vende mais microrrobôs.";
+      next.textContent="Ativar microrrobôs dos Oris · Grátis";
+      radio.showModal();
+    }
+    if(flight==="free" && nickname && !discovered() && state.pirates.some(b=>!b.center && b.hp>0 && range(b)<=world.reach)){
       known=true;
-      try { localStorage.setItem(discoveryKey,"1"); } catch {}
+      career.discover("piratas");
       if(mapDialog.open) drawMap();
     }
     if(!squad.online && !frozen){
       world.input(1,input(now));world.tick(dt);receive(world.snapshot(1));
-    }else if(!squad.online && !paused && state.repairTime!=null){
+    }else if(!squad.online && !paused){
+      const switched=state.hullId!==fleet.hullId();
+      if(switched)world.input(1,input(now));
       world.tickRepair(1,dt);
-      receive(world.snapshot(1));
+      if(switched || state.repairTime!=null)receive(world.snapshot(1));
     }
     const working=state.repairTime!=null;
     updateSkills(working);
@@ -195,7 +215,7 @@ const combat=(()=>{
     const visible=flight==="free" && (mode===2 || distance()<1600 || state.hp<22 || working);
     hud.hidden=!visible;
     if(visible){
-      const target=state.pirates[selected];
+      const target=pirateById(selected);
       const msg=mode!==2?"2 · Batalha":!target?"Tab · Selecionar pirata":
         (range(target)>world.reach?"Fora de alcance · Aproxime-se":"Ataque automático");
       const status=working ? "Microrrobôs · Casco "+state.hp+"/22" : msg;
@@ -285,6 +305,52 @@ const combat=(()=>{
     }
     g.restore();
   }
+  function explosion(burst,lag){
+    const t=Math.min(1,(burst.age+lag)/world.blastDuration);
+    const spread=1-(1-t)**3;
+    ctx.save();
+    ctx.translate(burst.x-x,burst.y-y);
+    ctx.globalCompositeOperation="lighter";
+    const radius=80+spread*115;
+    const glow=ctx.createRadialGradient(0,0,0,0,0,radius);
+    glow.addColorStop(0,"#fff6cc");
+    glow.addColorStop(.27,"#ffb52e");
+    glow.addColorStop(.58,"#ff41029c");
+    glow.addColorStop(1,"#ff320000");
+    ctx.globalAlpha=(1-t)**2;
+    ctx.fillStyle=glow;
+    ctx.fillRect(-radius,-radius,radius*2,radius*2);
+    ctx.globalAlpha=Math.max(0,1-2*t);
+    ctx.strokeStyle="#ffda8e";ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,0,28+spread*210,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<44;i++){
+      const a=i*2.4+burst.id;
+      const r=(16+spread*215)*(0.68+.32*Math.sin(i*9));
+      const dx=Math.sin(a),dy=Math.cos(a);
+      ctx.globalAlpha=(1-t)**1.5;
+      ctx.strokeStyle=i%3?"#ff8436":"#fff7bb";
+      ctx.lineWidth=2+i%4;
+      ctx.beginPath();
+      ctx.moveTo(dx*r,dy*r);
+      ctx.lineTo(dx*(r+22*(1-t)),dy*(r+22*(1-t)));
+      ctx.stroke();
+    }
+    for(let i=0;i<14;i++){
+      const a=i*2.4+burst.id,r=spread*(48+36*Math.sin(i*7));
+      const size=(.12+t)*radius*(.5+.15*Math.cos(i));
+      ctx.save();
+      ctx.translate(r*Math.cos(a),r*Math.sin(a));
+      ctx.scale(size/radius,size/radius);
+      ctx.globalAlpha=Math.max(0,1-t*1.5);
+      ctx.fillStyle=glow;
+      ctx.fillRect(-radius,-radius,radius*2,radius*2);
+      ctx.globalCompositeOperation="source-over";
+      ctx.globalAlpha=Math.sin(Math.PI*t)*t*.65;
+      ctx.drawImage(vapor,-radius/2,-radius/2,radius,radius);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function draw(scale){
     const lag=squad.online?Math.min(0.07,(performance.now()-received)/1000):0;
     ctx.save();
@@ -332,27 +398,17 @@ const combat=(()=>{
     for(const s of state.shots){
       const sx=s.x-x+s.vx*lag,sy=s.y-y+s.vy*lag;
       ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx-s.vx*0.029,sy-s.vy*0.029);
-      ctx.shadowColor=ctx.strokeStyle=s.owner?"#28eaff":"#ff3421";ctx.shadowBlur=10;ctx.lineWidth=7;ctx.stroke();
+      ctx.shadowColor=ctx.strokeStyle=s.rapid?"#7974ff":s.owner?"#28eaff":"#ff3421";ctx.shadowBlur=10;ctx.lineWidth=7;ctx.stroke();
       ctx.lineWidth=2.5;ctx.strokeStyle=s.owner?"#eeffff":"#ffe490";ctx.stroke();
     }
     ctx.shadowBlur=0;
-    for(const burst of state.bursts){
-      const t=burst.age/0.65;
-      ctx.globalAlpha=1-t;
-      ctx.strokeStyle="#ffbe53";ctx.lineWidth=7;
-      ctx.beginPath();ctx.arc(burst.x-x,burst.y-y,15+t*108,0,Math.PI*2);ctx.stroke();
-      for(let i=0;i<32;i++){
-        const r=(20+t*155)*(0.5+0.5*Math.sin(i*9));
-        ctx.fillStyle=i%2?"#ff7322":"#ffec9b";
-        ctx.fillRect(burst.x-x+r*Math.sin(i*2.4),burst.y-y+r*Math.cos(i*2.4),9,9);
-      }
-    }
+    for(const burst of state.bursts)explosion(burst,lag);
     ctx.restore();
     ctx.save();
     ctx.textAlign="center";ctx.font="900 23px Arial";
     ctx.lineWidth=4;ctx.strokeStyle="#130c1c";ctx.lineJoin="round";
     for(const e of state.impacts || []){
-      const b=state.pirates[e.target];
+      const b=pirateById(e.target);
       const age=e.age+lag;
       const px=e.owner ? ((b?.x??e.x)-x)*scale : [0,-42,42][e.lane%3];
       const py=(e.owner ? ((b?.y??e.y)-y)*scale-96*scale : -114*scale)-8-44*age;
@@ -363,5 +419,5 @@ const combat=(()=>{
     }
     ctx.restore();
   }
-  return {base,patrolRadius:world.patrolRadius,repair,rescue,hp:()=>state.hp,repairTime:()=>state.repairTime,drawRobots,discovered,selectNearest,stop,tracking,briefing,startHunt,thanks:()=>phase="thanks",input,receive,tick,objective,background,draw};
+  return {base,fort,burst,patrolRadius:world.patrolRadius,repair,rescue,hp:()=>state.hp,repairTime:()=>state.repairTime,drawRobots,discovered,selectNearest,stop,tracking,briefing,startHunt,thanks:()=>phase="thanks",input,receive,tick,objective,background,draw};
 })();

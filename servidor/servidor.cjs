@@ -6,11 +6,20 @@ fs.mkdirSync(dir,{recursive:true});
 const {WebSocketServer}=require(fs.existsSync(path.join(dir,"package","package.json"))?path.join(dir,"package"):"ws");
 const previousRoom=process.env.LONER_ROOM;
 const prefix=/^\/[a-f0-9]{40}\/$/.test(previousRoom) ? previousRoom : "/"+crypto.randomBytes(20).toString("hex")+"/";
-const files=new Set(("index.html css/style.css audio/loops.js js/oris.js js/cargas.js js/script.js js/rede.js js/batalha.js js/combate.js imagens/naves/pirata.png imagens/naves/base-pirata.png "+
+const files=new Set(("vendor/peerjs/peerjs.min.js js/conexao.js css/mercado.css css/painel.css js/mercado.js js/niveis.js js/painel.js imagens/itens/creditos.svg imagens/itens/chapa.svg imagens/itens/barra.svg "+
+ "audio/wav/raspagem.wav imagens/naves/esqueleto.png imagens/cenarios/plataforma.png "+
+ "audio/wav/tiro-nave.wav audio/wav/tiro-pirata.wav audio/wav/explosao-nave.wav "+
+ "js/cargas-perdidas.js imagens/itens/carga-perdida.svg imagens/cenarios/rota-sul-portas.png imagens/cenarios/rota-sul-cargas.png "+
+ "js/destrocos.js js/frota.js imagens/naves/garra-r1.png imagens/naves/vesta-m1.png imagens/naves/destroco.png imagens/itens/metal.svg "+
+ "js/transporte.js imagens/naves/transporte.png imagens/naves/rota-sul-c1.png imagens/cenarios/transporte.png imagens/itens/encomenda.svg "+
+ "js/raspagem.js imagens/naves/raspagem.png imagens/cenarios/raspagem.png "+
+ "js/empresas.js imagens/naves/sentinela-p1.png js/policia.js imagens/naves/policia.png imagens/cenarios/policia.png "+
+ "js/forja.js imagens/naves/forja.png imagens/cenarios/vesta-conves.png imagens/naves/nave-mae-hangares.png "+
+ "index.html css/style.css audio/loops.js js/oris.js js/cargas.js js/script.js js/rede.js js/batalha.js js/combate.js imagens/naves/pirata.png imagens/naves/base-pirata.png "+
  "imagens/cenarios/asteroides.png imagens/itens/bomba.png imagens/cenarios/cabine.png imagens/itens/cargas.png imagens/itens/cobre.png imagens/itens/microrrobos.svg imagens/personagens/luma.png imagens/naves/nave-inicial-corrigida.png imagens/naves/nave-mae.png imagens/cenarios/oris.png imagens/personagens/piloto.png imagens/cenarios/universo.png "+
- "audio/wav/torre.wav audio/wav/pouso.wav audio/wav/partida.wav audio/wav/viagem.wav audio/wav/batalha.wav audio/wav/mineracao.wav").split(" "));
+ "audio/wav/escotilha-hidraulica.wav audio/wav/pouso.wav audio/wav/partida.wav audio/wav/viagem.wav audio/wav/batalha.wav audio/wav/mineracao.wav").split(" "));
 const types={".svg":"image/svg+xml",".js":"application/javascript",".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".wav":"audio/wav"};
-const epoch=Date.now();
+const epoch=20261226,capacity=16;
 const server=http.createServer((req,res)=>{
   res.setHeader("Referrer-Policy","no-referrer");
   res.setHeader("X-Content-Type-Options","nosniff");
@@ -29,6 +38,7 @@ const server=http.createServer((req,res)=>{
 });
 const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false});
 const players=new Map();
+let serial=0;
 const battle=require("../js/batalha.js")();
 let previous=performance.now();
 setInterval(()=>{
@@ -36,39 +46,48 @@ setInterval(()=>{
   previous=now;
   if(!players.size) return;
   battle.tick(dt);
+  const peers=Array.from(players.values());
   for(const [ws,p] of players){
     const fight=battle.snapshot(p.id);
-    if(fight) send(ws,{fight});
+    send(ws,{fight,peers});
   }
-},33);
-server.on("upgrade",(req,socket,head)=>{
-  const origin=req.headers.origin;
-  if(req.url!==prefix+"voo" || !["https://"+req.headers.host,"http://127.0.0.1:8789"].includes(origin) || wss.clients.size>=10) return socket.destroy();
+},50);
+function accept(req,socket,head){
+  if(wss.clients.size>=capacity+6)return socket.destroy();
   wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws));
+}
+server.on("upgrade",(req,socket,head)=>{
+  if(req.url!==prefix+"voo" || req.headers.origin!=="http://127.0.0.1:8789") return socket.destroy();
+  accept(req,socket,head);
 });
 function send(ws,data){
   if(ws.readyState===1&&ws.bufferedAmount<8192) ws.send(JSON.stringify(data));
 }
 wss.on("connection",ws=>{
-  let player,windowStart=Date.now(),messages=0;
+  let player,windowStart=Date.now(),messages=0,lastInput=Date.now();
   ws.alive=true;
   ws.on("pong",()=>ws.alive=true);
   ws.on("error",()=>ws.terminate());
   const timeout=setTimeout(()=>{if(!player) ws.terminate()},10000);
+  const idle=setInterval(()=>{if(Date.now()-lastInput>45000)ws.terminate()},10000);
   ws.on("message",raw=>{
+    lastInput=Date.now();
     if(Date.now()-windowStart>=1000){windowStart=Date.now();messages=0}
     if(++messages>70) return ws.close(1008);
+    if(typeof raw!=="string" && !Buffer.isBuffer(raw) || raw.length>1024)return ws.close(1009);
     let m;
     try{m=JSON.parse(raw)}catch{return ws.close(1007)}
     if(!player){
       const name=typeof m?.name==="string"?m.name.trim().normalize("NFC"):"";
       if(!name||name.length>20||/[\x00-\x1f]/.test(name)) return ws.close(4001,"Apelido inválido");
-      if(players.size>=2) return ws.close(4002,"Sala cheia. Já há dois pilotos.");
+      if(players.size>=capacity) return ws.close(4002,"Sala cheia. Limite de "+capacity+" pilotos.");
       if([...players.values()].some(p=>p.name.toLowerCase()===name.toLowerCase()))return ws.close(4003,"Esse apelido já está em uso.");
-      player={id:[...players.values()].some(p=>p.id===1)?2:1,name};
+      const occupied=new Set(Array.from(players.values(),p=>p.pad));
+      let pad=0;
+      while(occupied.has(pad))pad++;
+      player={id:++serial,pad,name};
       players.set(ws,player);
-      send(ws,{join:player.id});
-      for(const [other,p] of players) if(other!==ws){send(ws,{peer:p});send(other,{peer:player})}
+      send(ws,{join:player.id,pad,capacity});
       return;
     }
     if(m?.repair===true){
@@ -76,17 +95,19 @@ wss.on("connection",ws=>{
       ws.send(JSON.stringify({repairStarted,fight:battle.snapshot(player.id)}));
       return;
     }
-    if(!Array.isArray(m)||![6,9].includes(m.length)||!m.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)) return;
+    if(!Array.isArray(m)||![9,10,11,12,13].includes(m.length)||!m.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)) return;
+    if(![0,1].includes(m[4]) || m[3]<0 || m[3]>1 || !Number.isInteger(m[7]) || m[7]<-1 || m[7]>3)return;
     player.state=m.slice(0,6);
-    if(m.length===9) battle.input(player.id,m);
+    player.scraper=m[9]===1 || m[9]===4;
+    player.model=player.scraper?1:m[9]===5?4:[2,3].includes(m[9])?m[9]:0;
+    if(m.length>=9) battle.input(player.id,m);
     player.repairTime=battle.repairTime(player.id);
-    for(const other of players.keys()) if(other!==ws)send(other,{peer:player});
   });
   ws.on("close",()=>{
     clearTimeout(timeout);
+    clearInterval(idle);
     if(players.delete(ws)){
       battle.remove(player.id);
-      for(const other of players.keys()) send(other,{peer:null});
     }
   });
 });
@@ -96,6 +117,7 @@ setInterval(()=>{for(const ws of wss.clients){
 }},15000);
 server.listen(8789,"127.0.0.1",()=>{
   console.log("http://127.0.0.1:8789"+prefix);
+  if(process.argv.includes("--online"))require("./online.cjs")(client=>wss.emit("connection",client),capacity);
   fs.writeFileSync(path.join(dir,"sala.txt"),prefix);
   fs.writeFileSync(path.join(dir,"server.pid"),String(process.pid));
 });
