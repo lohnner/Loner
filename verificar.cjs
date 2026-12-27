@@ -89,10 +89,32 @@ function basic(){
   assert.equal(battle.snapshot(1).bursts.filter(b=>b.pilot===0).length,1);
   assert(wreck && wreck.metal>=40 && wreck.metal<=110);
   assert.equal(typeof wreck.cargo,"boolean");
-  const before={...wreck};
-  battle.tick(51);
-  assert.deepEqual(battle.snapshot(1).wrecks[0],before);
+  battle.tick(44);
+  assert.equal(battle.snapshot(1).wrecks[0].id,wreck.id);
+  battle.tick(1.1);
+  assert.equal(battle.snapshot(1).wrecks.length,0);
+  battle.tick(6);
   assert.equal(battle.snapshot(1).pirates[0].hp,12);
+  stage="PvP e proteção de grupo";
+  const duel=require("./js/batalha.js")();
+  function fight(frames){
+    for(let t=0;t<frames;t++){
+      duel.input(1,[0,0,0,1,0,t*50,1,5,0,0]);
+      duel.input(2,[480,0,0,1,0,t*50,1,-1,0,0]);
+      duel.tick(.05);
+    }
+  }
+  fight(2);
+  assert(duel.snapshot(1).shots.length);
+  duel.team(1,1);duel.team(2,1);
+  fight(70);
+  assert.equal(duel.snapshot(2).hp,22);
+  assert.equal(duel.snapshot(1).opponents.length,0);
+  duel.team(2,0);
+  fight(15);
+  assert(duel.snapshot(2).hp<22);
+  assert.equal(duel.snapshot(1).hp,22);
+  assert.equal(duel.snapshot(2).impacts[0].owner,0);
   stage="interpolação das naves remotas";
   testRemoteFlight();
 }

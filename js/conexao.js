@@ -1,5 +1,5 @@
 "use strict";
-const publicRoom="loner-e90-playtest-890e72f1d5c4";
+const publicRoom="loner-e90-playtest-890e72f1d5c4-pvp";
 if(typeof module!=="undefined")module.exports=publicRoom;
 function gameConnection(){
   const peer=new Peer({secure:true});

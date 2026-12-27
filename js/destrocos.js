@@ -4,8 +4,16 @@ const wreckMask=atob("AAAAAAAAAAAAAAAAAAAAAADAAwAAAAAAAAAAAADgBwAAAAAAAAAAAADwBw
 const recovery=(()=>{
   const image=new Image();
   image.src="imagens/naves/destroco.png";
-  const debris=new Map(), completed=new Set();
-  const skeletonLifetime=60_000;
+  const debris=new Map();
+  function expire(){
+    const now=Date.now();
+    for(const w of debris.values()){
+      if(now<w.expiresAt)continue;
+      debris.delete(w.id);
+      if(active===w && dialog.open)dialog.close();
+      salvage.expireLoot(w);
+    }
+  }
   const dialog=document.querySelector("#strip"), canvas=document.querySelector("#stripCanvas");
   const prompt=document.querySelector("#wreckAction"), g=canvas.getContext("2d");
   const value=dialog.querySelector("strong"), note=dialog.querySelector("span"), progress=dialog.querySelector("progress");
@@ -15,11 +23,13 @@ const recovery=(()=>{
   let active=null, cursor=null, previous=null, pointer=null;
   function remember(list=[]){
     for(const w of list){
-      if(completed.has(w.id)||debris.has(w.id)) continue;
+      const expiresAt=w.starter?Infinity:Date.now()+Math.min(45,w.remaining??45)*1000;
+      const existing=debris.get(w.id);
+      if(existing){existing.expiresAt=Math.min(existing.expiresAt,expiresAt);continue}
       lostCargo.drop(w);
       const loot=Math.random()<1/3 ? {kind:"Cobre",qty:5+Math.floor(Math.random()*41)}
         : Math.random()<.5 ? "Microrrobôs" : "Sopa";
-      debris.set(w.id,{...w,wreck:true,items:[loot],looted:false,removed:0,earned:0});
+      debris.set(w.id,{...w,expiresAt,wreck:true,items:[loot],looted:false,removed:0,earned:0});
     }
   }
   function seed(px,py){
@@ -45,10 +55,6 @@ const recovery=(()=>{
       if(prompt.textContent!==text)prompt.textContent=text;
     }
     for(const w of debris.values()){
-      if(w.done && Date.now()>=w.expiresAt){
-        debris.delete(w.id);
-        continue;
-      }
       const dx=(w.x-x)*scale,dy=(w.y-y)*scale;
       if(Math.abs(dx)>width/2+100 || Math.abs(dy)>height/2+100) continue;
       const size=122*scale;
@@ -318,11 +324,9 @@ const recovery=(()=>{
     w.earned+=gained;
     if(w.earned===w.metal){
       w.done=true;
-      if(w.starter)career.finish(1);
+      if(w.starter){w.expiresAt=Date.now()+45000;career.finish(1)}
       else levels.gain(1,40);
       freeMouse();
-      completed.add(w.id);
-      w.expiresAt=Date.now()+skeletonLifetime;
       w.layer=w.mask=null;
       g.clearRect(0,0,canvas.width,canvas.height);
     }
@@ -425,5 +429,5 @@ const recovery=(()=>{
     cursor=active=null;
     redraw=true;
   };
-  return {image,remember,seed,draw,interact,tick,busy:()=>dialog.open,close:()=>dialog.close()};
+  return {expire,image,remember,seed,draw,interact,tick,busy:()=>dialog.open,close:()=>dialog.close()};
 })();

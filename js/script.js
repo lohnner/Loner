@@ -339,6 +339,30 @@ const bays = [[234,483],[234,669],[234,854],[1020,483],[1020,669],[1020,854]].ma
   w:90*bayScale, h:51*bayScale
 }));
 let bay = bays[4], assigned = null, flight = "docked", lift = 0;
+const hangars=[bays,...outposts.map(port=>port.bays)];
+const visitors=new Map();
+let busyUntil=0;
+function dockState(){
+  if(!assigned || (flight!=="free" && flight!=="landing"))return null;
+  const site=hangars.findIndex(list=>list.includes(assigned));
+  return [site,hangars[site].indexOf(assigned),assigned.opened||0,flight==="landing"?motion.t:-1];
+}
+function rejectDock(site,index){
+  if(flight!=="free" || assigned!==hangars[site][index])return;
+  assigned=null;
+  busyUntil=performance.now()+2200;
+  updateTower();
+}
+function prepareHangars(){
+  squad.prepare();
+  visitors.clear();
+  for(const peer of squad.peers()){
+    const dock=peer.drawn?.dock;
+    if(!dock)continue;
+    const door=hangars[dock[0]][dock[1]];
+    if(door!==assigned)visitors.set(door,peer);
+  }
+}
 let motion;
 x = bay.x;
 y = bay.y;
@@ -365,7 +389,9 @@ function contactTower() {
   const available=nearbyOutpost()?.bays || (nearCarrier() ? bays : null);
   if (flight !== "free" || !available) return;
   if (!assigned) {
-    assigned = testeCargas && available===freight.bays ? available[0] : available[Math.floor(Math.random()*available.length)];
+    const vacant=available.filter(door=>!visitors.has(door));
+    if(!vacant.length)busyUntil=performance.now()+2200;
+    else assigned = testeCargas && available===freight.bays ? vacant[0] : vacant[Math.floor(Math.random()*vacant.length)];
   } else if (padRange() <= 300) {
     if(assigned.opened!==1 || !onPad() || !sideways())return updateTower();
     bay = assigned;
@@ -387,6 +413,7 @@ function updateTower() {
   tower.disabled = !free && flight !== "docked";
   const name = "Hangar " + (assigned || bay).id;
   let message = (port ? port.name+" · " : "")+"H · Solicitar atracagem";
+  if(performance.now()<busyUntil)message="Hangar ocupado · H para tentar novamente";
   if (flight === "launch") message = fleet.name()+" · Decolagem do " + name;
   else if (flight === "landing") message = name+(lift>0?" · Descendo":
     bay.opened===0?" · Comporta fechada":bay.opened<1?" · Fechando comporta":" · Nave atracada");
@@ -462,14 +489,20 @@ function drawHangars(image,span,cx,cy,doors,dt) {
   for (const door of doors) {
     const launching=flight==="launch" && bay===door && lift<1;
     const landing=flight==="landing" && bay===door;
-    const opening=assigned===door && !landing || launching;
+    const visitor=visitors.get(door);
+    const remote=visitor?.drawn.dock;
+    const nearby=!remote && !door.remote || Math.hypot(door.x-x,door.y-y)<1800;
+    if(remote && remote[3]>=0 && !(door.remote?.[3]>=0) && nearby && remote[3]<.6)playSound("pouso");
+    door.remote=remote;
+    const opening=remote ? remote[3]<closeAfterLanding : assigned===door && !landing || launching;
     // Dispara uma vez por mudança de sentido, inclusive se cancelar no meio.
     if(!landing && opening!==!!door.opening){
       door.opening=opening;
-      if(!launching && (opening || door.opened>0))playSound("escotilha");
+      if(nearby && !launching && (opening || door.opened>0) && (!remote || remote[2]<1))playSound("escotilha");
     }
     const progress=(door.opened || 0)+(opening ? dt : -dt)/hatchSeconds;
-    if(!landing)door.opened=launching ? 1 : Math.max(0,Math.min(1,progress));
+    if(remote)door.opened=remote[2];
+    else if(!landing)door.opened=launching ? 1 : Math.max(0,Math.min(1,progress));
     if (!door.opened) continue;
     const {w,h}=door;
     const shift=w*smooth(door.opened);
@@ -504,15 +537,15 @@ function drawHatchSteam(w,h,shift,progress,opening){
   }
   ctx.restore();
 }
-function drawLandingPad(scale) {
+function drawLandingPad(scale,door=assigned,name="") {
   ctx.save();
-  ctx.translate((assigned.x-x)*scale,(assigned.y-y)*scale);
+  ctx.translate((door.x-x)*scale,(door.y-y)*scale);
   ctx.font = "bold 14px Arial";
   ctx.textAlign = "center";
   ctx.shadowColor = "#000";
   ctx.shadowBlur = 4;
   ctx.fillStyle = "#fff";
-  ctx.fillText("Hangar "+assigned.id,0,-scale*(assigned.h+37)-5);
+  ctx.fillText("Hangar "+door.id+(name?" · "+name:""),0,-scale*(door.h+37)-5);
   ctx.restore();
 }
 
@@ -526,12 +559,25 @@ haze.addColorStop(.45,"#d4e3f8a0");
 haze.addColorStop(1,"#a3b8d200");
 vaporCtx.fillStyle=haze;
 vaporCtx.fillRect(0,0,64,64);
-function drawTouchdown(size) {
-  const age=motion.t-1.8;
+function drawLandingEffects(scale,model,door,t){
+  if(door.opened<1){
+    const gap=door.w*smooth(door.opened)*scale;
+    const halfHeight=door.h*scale;
+    ctx.beginPath();
+    ctx.rect(-gap,-halfHeight,2*gap,2*halfHeight);
+    ctx.clip();
+  }
+  ctx.save();
+  ctx.scale(scale,scale);
+  drawTouchdown(148*(model.scale||1),door,t);
+  ctx.restore();
+}
+function drawTouchdown(size,door,t) {
+  const age=t-1.8;
   if(age<0 || age>=1.4)return;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(-bay.w,-bay.h,bay.w*2,bay.h*2,18);
+  ctx.roundRect(-door.w,-door.h,door.w*2,door.h*2,18);
   ctx.clip();
   for(let i=0;i<64;i++){
     const life=(age-(i%8)*.05)/1.05;
@@ -941,6 +987,7 @@ function fly(dt) {
   ctx.translate(width/2, height/2);
   const size = cameraZoom * Math.min(148, width*0.23, height*0.18) * (1 + 0.08*(1-lift));
   ctx.imageSmoothingQuality = "high";
+  prepareHangars();
   for (const port of outposts) {
     port.draw(x,y,size/148,dt);
     port.track(x,y);
@@ -952,23 +999,14 @@ function fly(dt) {
   combat.draw(size/148);
   salvage.draw(size/148);
   lostCargo.draw(size/148,dt);
-  squad.draw(size/148);
+  squad.draw(size/148,true);
+  for(const [door,peer] of visitors)drawLandingPad(size/148,door,peer.name);
   career.guide(size/148,dt);
   if(flight==="destroyed"){ctx.restore();return}
   if (assigned) drawLandingPad(size/148);
   if(flight==="landing"){
     // Só o trecho do casco e da fumaça entre as duas folhas fica visível.
-    if(bay.opened<1){
-      const gap=bay.w*smooth(bay.opened)*size/148;
-      const halfHeight=bay.h*size/148;
-      ctx.beginPath();
-      ctx.rect(-gap,-halfHeight,2*gap,2*halfHeight);
-      ctx.clip();
-    }
-    ctx.save();
-    ctx.scale(size/148,size/148);
-    drawTouchdown(148*(fleet.model().scale||1));
-    ctx.restore();
+    drawLandingEffects(size/148,fleet.model(),bay,motion.t);
   }
   // O casco assenta no piso enquanto a sombra se aproxima dele.
   ctx.translate(0,size*.05*(1-lift));
@@ -1007,6 +1045,7 @@ function advanceGame() {
   const dt = Math.min((now-last)/1000, 2);
   last = now;
   salvage.checkHour();
+  recovery.expire();
   const frozen = cargo.open || paused || mapDialog.open || radio.open || laser.open || recovery.busy();
   if(recovery.busy()) recovery.tick(now);
   if (laser.open && firing) heatRock(dt);

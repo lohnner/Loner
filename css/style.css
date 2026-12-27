@@ -11,6 +11,19 @@ body { margin:0; overflow:hidden; background:#030614; color:white; font:14px Ari
 .blueprint:before,.blueprint:after { content:""; position:absolute; height:92%; aspect-ratio:1; border:1px dashed #75ecff66; border-radius:50% }
 .blueprint:after { height:68%; border-style:solid; opacity:.5 }
 .blueprint img { height:150px; position:relative; z-index:1; filter:drop-shadow(0 7px 9px #011024) }
+#partyLeave[hidden], .pilotMenu[hidden] { display:none !important }
+.pilotMenu:not([hidden]), #partyLeave:not([hidden]) {
+  position:fixed; z-index:1000; display:flex; align-items:center; gap:6px; padding:9px;
+  background:linear-gradient(145deg,#112b42,#060f1f); color:#a6faff; border:1px solid #3899b8;
+  font:bold 14px 'Segoe UI',sans-serif; border-radius:9px; box-shadow:0 6px 22px #0009;
+}
+#pilotActions { flex-direction:column; min-width:180px }
+.pilotMenu button { padding:7px 10px; background:#123857; border:1px solid #3879a5; color:white; border-radius:5px; cursor:pointer }
+#pilotActions button { width:100% }
+#pilotActions .hostile { background:#572432; border-color:#c45650 }
+.pilotMenu button:hover,#partyLeave:hover { filter:brightness(1.35) }
+#partyInvite,#partyLeave { left:50%; transform:translateX(-50%); top:16%; max-width:95vw }
+#partyLeave:not([hidden]) { top:11%; color:#80ffbe; cursor:pointer; font-size:12px; padding:5px 10px }
 #repairPreview { position:absolute; width:auto; height:82%; z-index:2; pointer-events:none }
 .tiers { display:flex; gap:8px }
 .tiers div { flex:1; background:#143348; border:1px solid #265371; border-radius:6px; padding:8px; color:#bacfe2; font-size:12px; text-align:center }

@@ -4,6 +4,48 @@ const squad = (() => {
   const badge=document.querySelector("#crew");
   const pilots=new Map(),sprites=new Map();
   let socket,slot=0,pad=0,limit=16,connecting=false,leaving=false;
+  let group=0,inviteTimer;
+  const actions=document.querySelector("#pilotActions"),invite=document.querySelector("#partyInvite"),leave=document.querySelector("#partyLeave");
+  function option(panel,label,run){
+    const button=document.createElement("button");
+    button.textContent=label;
+    button.onclick=()=>{panel.hidden=true;run()};
+    panel.append(button);
+    return button;
+  }
+  function invitation({invite:id,name}){
+    invite.textContent=name+" convidou você para o grupo";
+    option(invite,"Aceitar",()=>burst({party:"accept",id}));
+    option(invite,"Recusar",()=>burst({party:"decline",id}));
+    invite.hidden=false;
+    clearTimeout(inviteTimer);
+    inviteTimer=setTimeout(()=>invite.hidden=true,20000);
+  }
+  leave.onclick=()=>burst({party:"leave"});
+  addEventListener("pointerdown",e=>{if(!actions.contains(e.target))actions.hidden=true});
+  addEventListener("contextmenu",e=>{
+    if(!slot || flight!=="free" || paused || document.querySelector("dialog[open]"))return;
+    const box=canvas.getBoundingClientRect();
+    const px=e.clientX-box.left-box.width/2,py=e.clientY-box.top-box.height/2;
+    if(Math.abs(px)>box.width/2 || Math.abs(py)>box.height/2)return;
+    const distance=p=>Math.hypot(px-p.screen.dx,py-p.screen.dy);
+    const peer=[...pilots.values()].filter(p=>p.samples.length && p.screen && distance(p)<=p.screen.r).sort((a,b)=>distance(a)-distance(b))[0];
+    if(!peer)return;
+    e.preventDefault();
+    const id=peer.id;
+    actions.textContent=peer.name;
+    if(group && group===peer.group)option(actions,"Sair do grupo",leave.onclick);
+    else {
+      if(!peer.group)option(actions,"Convidar para o grupo",()=>{
+        burst({party:"invite",id});
+        bridgeUI.log("Convite enviado a "+peer.name+".");
+      });
+      option(actions,"Atacar",()=>combat.attackPilot(id)).className="hostile";
+    }
+    actions.hidden=false;
+    actions.style.left=Math.min(e.clientX,innerWidth-actions.offsetWidth-8)+"px";
+    actions.style.top=Math.min(e.clientY,innerHeight-actions.offsetHeight-8)+"px";
+  });
   let ping=null,bestEcho=Infinity,lastEcho;
   async function measurePing(){
     const link=socket;
@@ -44,7 +86,7 @@ const squad = (() => {
       peer.jitter=Math.max(peer.jitter*Math.exp(-dt/5000),Math.min(180,late));
     }
     peer.arrival=now;
-    samples.push({x,y,a,l,t});
+    samples.push({x,y,a,l,t,dock:peer.dock});
     if(samples.length>24)samples.shift();
   }
   const shortAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -73,6 +115,11 @@ const squad = (() => {
     view.y+=(p.y+(q.y-p.y)*u-view.y)*blend;
     view.a+=shortAngle(a-view.a)*blend;
     view.l=p.l+(q.l-p.l)*Math.min(1,u);
+    view.dock=u>=1?q.dock:p.dock;
+    if(p.dock && q.dock && p.dock[0]===q.dock[0] && p.dock[1]===q.dock[1] && u<1){
+      const [site,index,open,time]=p.dock;
+      view.dock=[site,index,open+(q.dock[2]-open)*u,time<0?-1:time+(q.dock[3]-time)*u];
+    }
     // A velocidade do motor acompanha o trecho exibido, não o instante de chegada do pacote.
     const velocity=1000*(1-coast/80)/(q.t-p.t);
     view.vx=(q.x-p.x)*velocity;
@@ -100,6 +147,8 @@ const squad = (() => {
     socket.onopen=()=>{clearTimeout(timer);socket.send(JSON.stringify({name}))};
     socket.onmessage=e=>{
       const data=JSON.parse(e.data);
+      if(data.invite)return invitation(data);
+      if(data.occupied)return rejectDock(...data.occupied);
       if("repairStarted" in data){
         if(data.fight) combat.receive(data.fight);
         repairReply?.(data.repairStarted);
@@ -122,6 +171,11 @@ const squad = (() => {
         const present=new Set();
         for(const update of data.peers){
           if(update.id===slot){
+            if(group!==update.group){
+              group=update.group||0;
+              actions.hidden=invite.hidden=true;
+              leave.hidden=!group;
+            }
             const stamp=update.state?.[5];
             if(stamp!=null && stamp!==lastEcho){
               lastEcho=stamp;
@@ -136,6 +190,12 @@ const squad = (() => {
           receive(peer,update.state,now);
         }
         for(const id of pilots.keys())if(!present.has(id))pilots.delete(id);
+        if(group){
+          const members=[...pilots.values()].filter(p=>p.group===group);
+          const label="Grupo ("+(members.length+1)+") · Sair";
+          if(leave.textContent!==label)leave.textContent=label;
+          leave.title=members.map(p=>p.name).join(", ");
+        }
         const msg=(pilots.size+1)+"/"+limit+" · Online";
         if(badge.textContent!==msg)status(msg);
       }
@@ -147,6 +207,8 @@ const squad = (() => {
       clearTimeout(timer);
       connecting=false;
       pilots.clear();
+      group=0;
+      actions.hidden=invite.hidden=leave.hidden=true;
       ping=null;bestEcho=Infinity;lastEcho=undefined;
       if(leaving)return;
       if(!slot){
@@ -172,14 +234,23 @@ const squad = (() => {
   function publish(now){
     if(!slot || connecting || now-lastSent<30 || socket.readyState!==1 || socket.bufferedAmount>1024) return;
     lastSent=now;
-    socket.send(JSON.stringify(combat.input(now)));
+    const controls=combat.input(now),dock=dockState();
+    socket.send(JSON.stringify(dock?{controls,dock}:controls));
   }
-  function draw(scale){
+  function prepare(){
     const now=performance.now();
-    for(const peer of pilots.values())if(peer.samples.length)drawPilot(peer,scale,now);
+    for(const peer of pilots.values())if(peer.samples.length)pose(now,peer);
   }
-  function drawPilot(peer,scale,now){
-    const {x:tx,y:ty,a,l}=pose(now,peer);
+  function draw(scale,prepared=false){
+    if(!prepared)prepare();
+    for(const peer of pilots.values())if(peer.samples.length)drawPilot(peer,scale);
+  }
+  function drawPilot(peer,scale){
+    const {x:tx,y:ty,a,l,dock}=peer.drawn;
+    const door=dock && hangars[dock[0]][dock[1]];
+    const landing=door && dock[3]>=0;
+    peer.screen=null;
+    if(landing && dock[2]===0)return;
     const dx=(tx-x)*scale,dy=(ty-y)*scale;
     const model=fleet.model(peer?.model ?? Number(!!peer?.scraper));
     const size=148*scale*(model.scale || 1)*(0.78+0.22*l);
@@ -189,9 +260,19 @@ const squad = (() => {
     const edge=outside?Math.max(Math.abs(dx)/Math.max(1,width/2-104),Math.abs(dy)/Math.max(1,height/2-110)):1;
     ctx.save();
     ctx.translate(dx/edge,dy/edge);
-    ctx.fillStyle="#74f8ff";
+    const locked=combat.locked?.(peer.id);
+    ctx.fillStyle=group && peer.group===group?"#80ffbe":locked?"#ff716d":"#74f8ff";
     if(!outside){
+      if(!landing)peer.screen={dx,dy,r:Math.max(18,size*.55)};
+      if(locked){
+        ctx.strokeStyle="#ff5145";ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(0,0,size*.59,0,Math.PI*2);ctx.stroke();
+      }
       ctx.save();
+      if(landing){
+        drawLandingEffects(scale,model,door,dock[3]);
+        ctx.translate(0,148*scale*.05*(1-l));
+      }
       ctx.rotate(a);
       const sprite=model.image;
       let blueShip=sprites.get(sprite);
@@ -207,12 +288,14 @@ const squad = (() => {
       ctx.scale(size,size);
       combat.drawRobots(ctx,peer?.repairTime);
       ctx.restore();
+      if(door && Math.hypot(tx-door.x,ty-door.y)<door.w){ctx.restore();return}
     }else{
       ctx.save();ctx.rotate(Math.atan2(dy,dx));
       ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-6,-7);ctx.lineTo(-6,7);ctx.fill();ctx.restore();
     }
     ctx.font="bold 14px Arial";ctx.textAlign="center";ctx.lineWidth=4;ctx.strokeStyle="#061623";
-    const label=peer.name+(outside?" · "+formatRange(Math.hypot(tx-x,ty-y)):"");
+    const hp=locked?combat.targetHp(peer.id):null;
+    const label=peer.name+(hp!=null?" · "+hp+"/22":"")+(outside?" · "+formatRange(Math.hypot(tx-x,ty-y)):"");
     const dyLabel=outside?24:-size*0.6;
     ctx.strokeText(label,0,dyLabel);ctx.fillText(label,0,dyLabel);
     ctx.restore();
@@ -226,7 +309,7 @@ const squad = (() => {
   function burst(data){
     if(socket?.readyState===1 && !connecting)socket.send(JSON.stringify(data));
   }
-  return {join,draw,publish,burst,repair,random,ping:()=>ping,offset:()=>pad*135,pad:()=>pad,peers:()=>[...pilots.values()].filter(p=>p.state && !p.state[4]),online:!!epoch};
+  return {join,prepare,draw,publish,burst,repair,random,ping:()=>ping,offset:()=>pad*135,pad:()=>pad,peers:()=>[...pilots.values()].filter(p=>p.state && !p.state[4]),online:!!epoch};
 })();
 
 // A sala de teste não grava o progresso do piloto no navegador nem no servidor.

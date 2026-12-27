@@ -4,6 +4,8 @@ const crypto=require("node:crypto");
 const dir=path.join(process.env.LOCALAPPDATA||require("node:os").homedir(),"LonerServer");
 fs.mkdirSync(dir,{recursive:true});
 const {WebSocketServer}=require(fs.existsSync(path.join(dir,"package","package.json"))?path.join(dir,"package"):"ws");
+// Durante uma atualização, a sala anterior pode permanecer ativa até esvaziar.
+const port=process.argv.includes("--alternate")?8791:8789;
 const previousRoom=process.env.LONER_ROOM;
 const prefix=/^\/[a-f0-9]{40}\/$/.test(previousRoom) ? previousRoom : "/"+crypto.randomBytes(20).toString("hex")+"/";
 const files=new Set(("vendor/peerjs/peerjs.min.js js/conexao.js css/mercado.css css/painel.css js/mercado.js js/niveis.js js/painel.js imagens/itens/creditos.svg imagens/itens/chapa.svg imagens/itens/barra.svg "+
@@ -38,7 +40,40 @@ const server=http.createServer((req,res)=>{
 });
 const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false});
 const players=new Map();
-let serial=0;
+let serial=0,groupSerial=0;
+const invites=new Map();
+function setGroup(p,group){
+  p.group=group;
+  battle.team(p.id,group);
+  invites.delete(p.id);
+}
+function leaveGroup(p){
+  const old=p.group;
+  setGroup(p,0);
+  if(!old)return;
+  const rest=[...players.values()].filter(q=>q.group===old);
+  if(rest.length===1)setGroup(rest[0],0);
+}
+function groupAction(ws,p,{party,id}){
+  if(party==="leave")return leaveGroup(p);
+  const entry=[...players].find(([,q])=>q.id===id);
+  if(!entry || id===p.id)return;
+  const [link,q]=entry;
+  if(party==="invite"){
+    if(q.group || Date.now()<(p.nextInvite||0))return;
+    p.nextInvite=Date.now()+1500;
+    invites.set(id,{from:p.id,group:p.group,until:Date.now()+20000});
+    send(link,{invite:p.id,name:p.name});
+    return;
+  }
+  const pending=invites.get(p.id);
+  if(!pending || pending.from!==id || pending.group!==q.group || pending.until<Date.now() || p.group)return;
+  invites.delete(p.id);
+  if(party==="accept"){
+    if(!q.group)setGroup(q,++groupSerial);
+    setGroup(p,q.group);
+  }
+}
 const battle=require("../js/batalha.js")();
 let previous=performance.now();
 setInterval(()=>{
@@ -57,7 +92,7 @@ function accept(req,socket,head){
   wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws));
 }
 server.on("upgrade",(req,socket,head)=>{
-  if(req.url!==prefix+"voo" || req.headers.origin!=="http://127.0.0.1:8789") return socket.destroy();
+  if(req.url!==prefix+"voo" || req.headers.origin!=="http://127.0.0.1:"+port) return socket.destroy();
   accept(req,socket,head);
 });
 function send(ws,data){
@@ -85,18 +120,34 @@ wss.on("connection",ws=>{
       const occupied=new Set(Array.from(players.values(),p=>p.pad));
       let pad=0;
       while(occupied.has(pad))pad++;
-      player={id:++serial,pad,name};
+      player={id:++serial,pad,name,group:0};
       players.set(ws,player);
       send(ws,{join:player.id,pad,capacity});
       return;
     }
+    if(m?.party)return groupAction(ws,player,m);
     if(m?.repair===true){
       const repairStarted=battle.repair(player.id,m.emergency===true);
       ws.send(JSON.stringify({repairStarted,fight:battle.snapshot(player.id)}));
       return;
     }
+    const dock=m?.dock;
+    if(dock){
+      if(!Array.isArray(dock)||dock.length!==4||!dock.every(Number.isFinite))return;
+      const [site,index,opened,time]=dock;
+      if(!Number.isInteger(site)||site<0||site>4||!Number.isInteger(index)||index<0||
+         index>=(site===0?6:2)||opened<0||opened>1||time< -1||time>10)return;
+      m=m.controls;
+    }
     if(!Array.isArray(m)||![9,10,11,12,13].includes(m.length)||!m.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)) return;
-    if(![0,1].includes(m[4]) || m[3]<0 || m[3]>1 || !Number.isInteger(m[7]) || m[7]<-1 || m[7]>3)return;
+    if(![0,1].includes(m[4]) || m[3]<0 || m[3]>1 || !Number.isInteger(m[7]) || m[7]<-1 || m[7]>serial+3)return;
+    // As rajadas extras não alteram a reserva. A primeira solicitação tem prioridade.
+    if(m.length!==11 && m.length!==13){
+      if(dock && !m[4] && [...players.values()].some(p=>p!==player && p.dock?.[0]===dock[0] && p.dock[1]===dock[1])){
+        send(ws,{occupied:dock.slice(0,2)});
+        player.dock=null;
+      }else player.dock=m[4]?null:dock||null;
+    }
     player.state=m.slice(0,6);
     player.scraper=m[9]===1 || m[9]===4;
     player.model=player.scraper?1:m[9]===5?4:[2,3].includes(m[9])?m[9]:0;
@@ -107,6 +158,7 @@ wss.on("connection",ws=>{
     clearTimeout(timeout);
     clearInterval(idle);
     if(players.delete(ws)){
+      leaveGroup(player);
       battle.remove(player.id);
     }
   });
@@ -115,8 +167,9 @@ setInterval(()=>{for(const ws of wss.clients){
   if(!ws.alive) ws.terminate();
   else {ws.alive=false;ws.ping()}
 }},15000);
-server.listen(8789,"127.0.0.1",()=>{
-  console.log("http://127.0.0.1:8789"+prefix);
+server.listen(port,"127.0.0.1",()=>{
+  console.log("http://127.0.0.1:"+port+prefix);
+  fs.writeFileSync(path.join(dir,"porta.txt"),String(port));
   if(process.argv.includes("--online"))require("./online.cjs")(client=>wss.emit("connection",client),capacity);
   fs.writeFileSync(path.join(dir,"sala.txt"),prefix);
   fs.writeFileSync(path.join(dir,"server.pid"),String(process.pid));

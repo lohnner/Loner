@@ -129,11 +129,11 @@ const combat=(()=>{
   }
   const range=b=>Math.hypot(b.x-x,b.y-y);
   function selectNearest(){
-    const target=state.pirates.filter(b=>b.hp>0).sort((a,b)=>range(a)-range(b))[0];
+    const target=state.pirates.concat(state.opponents||[]).filter(b=>b.hp>0).sort((a,b)=>range(a)-range(b))[0];
     selected=target?.i ?? -1;
   }
   function stop(){selected=-1}
-  const pirateById=id=>state.pirates.find(b=>b.i===id);
+  const pirateById=id=>(id>=4?state.opponents:state.pirates)?.find(b=>b.i===id);
   function input(now){
     const active=flight==="free" && !paused && !cargo.open && !radio.open && !mapDialog.open && !laser.open && !recovery.busy();
     if(mode!==2 || flight!=="free")stop();
@@ -216,7 +216,7 @@ const combat=(()=>{
     hud.hidden=!visible;
     if(visible){
       const target=pirateById(selected);
-      const msg=mode!==2?"2 · Batalha":!target?"Tab · Selecionar pirata":
+      const msg=mode!==2?"2 · Batalha":!target?"Tab · Selecionar alvo":
         (range(target)>world.reach?"Fora de alcance · Aproxime-se":"Ataque automático");
       const status=working ? "Microrrobôs · Casco "+state.hp+"/22" : msg;
       if(hud.textContent!==status)hud.textContent=status;
@@ -419,5 +419,10 @@ const combat=(()=>{
     }
     ctx.restore();
   }
-  return {base,fort,burst,patrolRadius:world.patrolRadius,repair,rescue,hp:()=>state.hp,repairTime:()=>state.repairTime,drawRobots,discovered,selectNearest,stop,tracking,briefing,startHunt,thanks:()=>phase="thanks",input,receive,tick,objective,background,draw};
+  function attackPilot(id){
+    if(flight!=="free" || paused || !pirateById(id+3))return;
+    selectMode(2);
+    selected=id+3;
+  }
+  return {attackPilot,targetHp:id=>pirateById(id+3)?.hp,locked:id=>selected===id+3,base,fort,burst,patrolRadius:world.patrolRadius,repair,rescue,hp:()=>state.hp,repairTime:()=>state.repairTime,drawRobots,discovered,selectNearest,stop,tracking,briefing,startHunt,thanks:()=>phase="thanks",input,receive,tick,objective,background,draw};
 })();

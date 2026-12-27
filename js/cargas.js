@@ -434,5 +434,10 @@ const salvage = (() => {
     });
   }
   el("cargo").addEventListener("close",()=>{lastQuick=""});
-  return {init,used,room,itemIcon,inventory,quickInventory,openNearby,draw,checkHour,addKit,repair,updateRepair,receiveLoot,kits:()=>robots};
+  function expireLoot(w){
+    if(current!==w)return;
+    current=null;
+    if(el("cargo").open)el("cargo").close();
+  }
+  return {expireLoot,init,used,room,itemIcon,inventory,quickInventory,openNearby,draw,checkHour,addKit,repair,updateRepair,receiveLoot,kits:()=>robots};
 })();
