@@ -12,7 +12,7 @@ const files=new Set(("vendor/peerjs/peerjs.min.js js/conexao.js css/mercado.css 
  "audio/wav/raspagem.wav imagens/naves/esqueleto.png imagens/cenarios/plataforma.png "+
  "audio/wav/tiro-nave.wav audio/wav/tiro-pirata.wav audio/wav/explosao-nave.wav "+
  "js/cargas-perdidas.js imagens/itens/carga-perdida.svg imagens/cenarios/rota-sul-portas.png imagens/cenarios/rota-sul-cargas.png "+
- "js/destrocos.js js/frota.js imagens/naves/garra-r1.png imagens/naves/vesta-m1.png imagens/naves/destroco.png imagens/itens/metal.svg "+
+ "js/destrocos.js js/frota.js imagens/naves/garra-r1.png imagens/naves/garra-tita.png imagens/naves/vesta-m1.png imagens/naves/destroco.png imagens/itens/metal.svg "+
  "js/transporte.js imagens/naves/transporte.png imagens/naves/rota-sul-c1.png imagens/cenarios/transporte.png imagens/itens/encomenda.svg "+
  "js/raspagem.js imagens/naves/raspagem.png imagens/cenarios/raspagem.png "+
  "js/empresas.js imagens/naves/sentinela-p1.png js/policia.js imagens/naves/policia.png imagens/cenarios/policia.png "+
@@ -82,6 +82,7 @@ setInterval(()=>{
   if(!players.size) return;
   battle.tick(dt);
   const peers=Array.from(players.values());
+  for(const p of peers)p.hp=battle.hp(p.id);
   for(const [ws,p] of players){
     const fight=battle.snapshot(p.id);
     send(ws,{fight,peers});
@@ -150,7 +151,7 @@ wss.on("connection",ws=>{
     }
     player.state=m.slice(0,6);
     player.scraper=m[9]===1 || m[9]===4;
-    player.model=player.scraper?1:m[9]===5?4:[2,3].includes(m[9])?m[9]:0;
+    player.model=player.scraper?1:m[9]===6?5:m[9]===5?4:[2,3].includes(m[9])?m[9]:0;
     if(m.length>=9) battle.input(player.id,m);
     player.repairTime=battle.repairTime(player.id);
   });

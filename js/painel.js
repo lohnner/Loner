@@ -146,10 +146,10 @@ const bridgeUI=(()=>{
     const clock=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
     text("elapsedFlight",clock.map(n=>String(n).padStart(2,"0")).join(":"));
     text("netCredits",(balance>initialCredits?"+":"")+(balance-initialCredits)+" CR");
-    const ratio=health/22*100+"%";
-    if(meters.lastElementChild.textContent!==health+" / 22"){
+    const ratio=health/fleet.maxHp()*100+"%";
+    if(meters.lastElementChild.textContent!==health+" / "+fleet.maxHp()){
       meters.firstElementChild.style.width=ratio;
-      meters.lastElementChild.textContent=health+" / 22";
+      meters.lastElementChild.textContent=health+" / "+fleet.maxHp();
     }
     text("occupied",salvage.used()+" / "+capacity);
     text("coords","X "+Math.round(x)+"   Y "+Math.round(y));

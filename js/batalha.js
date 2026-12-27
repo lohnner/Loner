@@ -43,8 +43,9 @@ function createBattle() {
       pilots.set(id,p);
     }
     // Loner, Garra própria, Vesta, Rota Sul, Garra emprestada e Sentinela.
-    p.hullId=[1,2,3,4,5].includes(data[9])?data[9]:0;
-    p.hull=p.hulls[p.hullId]??={hp:22,hit:-Infinity,repairTime:null};
+    p.hullId=[1,2,3,4,5,6].includes(data[9])?data[9]:0;
+    const maxHp=p.hullId===6?1000:22;
+    p.hull=p.hulls[p.hullId]??={hp:maxHp,maxHp,hit:-Infinity,repairTime:null};
     const dt=(stamp-p.stamp)/1000;
     if(dt>0){
       const limit=p.hullId===3?520:440;
@@ -62,20 +63,25 @@ function createBattle() {
       p.guard={...fighter(3),center:{x:gx,y:gy},x:gx+230,y:gy,a:Math.PI};
     }
     const target=aim(p,selected);
-    if(requestBurst===1 && p.active && p.hullId===5 && p.hull.hp && p.burstDelay<=0 && target?.hp && range(p,target)<=reach){
+    if(requestBurst===1 && p.active && (p.hullId===5 || p.hullId===6) && p.hull.hp && p.burstDelay<=0 && target?.hp && range(p,target)<=reach){
+      if(p.hullId===6){
+        p.burstDelay=1;
+        shoot(p,target,2600,p.id,false,true);
+        return;
+      }
       p.burstDelay=60;
       p.volley={target,left:3,wait:0};
     }
   }
-  function shoot(origin,target,speed,owner,rapid=false){
+  function shoot(origin,target,speed,owner,rapid=false,cannon=false){
     const a=Math.atan2(target.x-origin.x,origin.y-target.y);
-    const dx=Math.sin(a),dy=-Math.cos(a),r=owner?60:43;
+    const dx=Math.sin(a),dy=-Math.cos(a),r=origin.hullId===6?Math.min(210,range(origin,target)*.7):owner?60:43;
     shots.push({id:++serial,x:origin.x+dx*r,y:origin.y+dy*r,
       vx:dx*speed,vy:dy*speed,owner,life:2.6,speed,target:owner?target.i:target.id,
-      personal:origin.center?target.id:target.center?owner:0,rapid});
+      personal:origin.center?target.id:target.center?owner:0,rapid,cannon,titan:origin.hullId===6});
     // O disparo pode atingir o alvo antes do próximo envio da sala.
-    discharges.push({id:serial,x:origin.x,y:origin.y,owner,time:clock,personal:shots[shots.length-1].personal});
-    if(!rapid)origin.cool=cooldown;
+    discharges.push({id:serial,cannon,x:origin.x,y:origin.y,owner,time:clock,personal:shots[shots.length-1].personal});
+    if(!rapid && !cannon)origin.cool=cooldown;
   }
   function steer(b,targets,dt){
     if(!b.hp){
@@ -174,7 +180,7 @@ function createBattle() {
       s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
       const impact=d<=s.speed*dt+(s.owner?43:48);
       if(impact){
-        const {min,max}=s.rapid?{min:1,max:2}:damageRange;
+        const {min,max}=s.cannon?{min:100,max:100}:s.rapid?{min:1,max:2}:s.titan?{min:1,max:3}:damageRange;
         const damage=Math.min(hull.hp,s.owner ? min+Math.floor(Math.random()*(max-min+1)) : 1+Math.floor(Math.random()*3));
         hull.hp-=damage;
         const pilot=s.owner || s.target;
@@ -212,7 +218,7 @@ function createBattle() {
     if(!p) return null;
     const close=range(p,base)<3200;
     const {hp,repairTime,hit}=p.hull;
-    return {hullId:p.hullId,hp,shotDelay:Math.max(0,p.cool),burstDelay:p.burstDelay,repairTime,kills:p.kills,losses:p.losses,hit:clock-hit<0.2 && hp<22,
+    return {hullId:p.hullId,hp,shotDelay:Math.max(0,p.cool),burstDelay:p.burstDelay,repairTime,kills:p.kills,losses:p.losses,hit:clock-hit<0.2 && hp<p.hull.maxHp,
       baseKills:p.baseKills,pirates:[...(close?pirates:[]),...(p.guard?[p.guard]:[])],bursts:bursts.filter(b=>range(b,p)<2200),
       opponents:[...pilots.values()].filter(q=>hostile(p,q) && range(p,q)<2300).map(q=>aim(p,q.id+3)),
       wrecks:wrecks.filter(w=>range(w,p)<2300).map(w=>({...w,remaining:w.expires-clock})),
@@ -222,7 +228,12 @@ function createBattle() {
   }
   function repair(id,emergency=false){
     const p=pilots.get(id)?.hull;
-    if(!p || p.repairTime!=null || p.hp>=22 || (p.hp===0)!==emergency) return false;
+    if(!p || p.repairTime!=null || p.hp>=p.maxHp || (p.hp===0)!==emergency) return false;
+    if(emergency){
+      p.hp=p.maxHp;
+      p.hit=-Infinity;
+      return true;
+    }
     p.repairTime=0;
     return true;
   }
@@ -232,7 +243,7 @@ function createBattle() {
       const before=Math.floor(hull.repairTime+1e-8);
       hull.repairTime=Math.min(8,hull.repairTime+dt);
       const after=Math.floor(hull.repairTime+1e-8);
-      hull.hp=Math.min(22,hull.hp+after-before);
+      hull.hp=Math.min(hull.maxHp,hull.hp+after-before);
       if(after===8)hull.repairTime=null;
     }
   }
@@ -241,6 +252,7 @@ function createBattle() {
       const p=pilots.get(id);
       if(p)advanceRepairs(p,dt);
     },
+    hp:id=>pilots.get(id)?.hull.hp,
     repairTime:id=>pilots.get(id)?.hull.repairTime??null,team:(id,group)=>teams.set(id,group),remove:id=>{teams.delete(id);pilots.delete(id)}};
 }
 if(typeof module!=="undefined") module.exports=createBattle;

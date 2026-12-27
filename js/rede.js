@@ -169,6 +169,7 @@ const squad = (() => {
       if(data.peers){
         const now=performance.now();
         const present=new Set();
+        const previousGroup=group;
         for(const update of data.peers){
           if(update.id===slot){
             if(group!==update.group){
@@ -196,6 +197,7 @@ const squad = (() => {
           if(leave.textContent!==label)leave.textContent=label;
           leave.title=members.map(p=>p.name).join(", ");
         }
+        if((previousGroup || group) && mapDialog.open)drawMap();
         const msg=(pilots.size+1)+"/"+limit+" · Online";
         if(badge.textContent!==msg)status(msg);
       }
@@ -245,6 +247,7 @@ const squad = (() => {
     if(!prepared)prepare();
     for(const peer of pilots.values())if(peer.samples.length)drawPilot(peer,scale);
   }
+  function ally(peer){return !!group && peer.group===group}
   function drawPilot(peer,scale){
     const {x:tx,y:ty,a,l,dock}=peer.drawn;
     const door=dock && hangars[dock[0]][dock[1]];
@@ -253,21 +256,18 @@ const squad = (() => {
     if(landing && dock[2]===0)return;
     const dx=(tx-x)*scale,dy=(ty-y)*scale;
     const model=fleet.model(peer?.model ?? Number(!!peer?.scraper));
-    const size=148*scale*(model.scale || 1)*(0.78+0.22*l);
+    const size=148*scale*fleet.flightScale(model,l)*(0.78+0.22*l);
     // Deixe o canvas recortar a nave até que o último canto do sprite saia da tela.
     const extent=size*.5*(Math.abs(Math.cos(a))+Math.abs(Math.sin(a)));
     const outside=Math.abs(dx)>width/2+extent || Math.abs(dy)>height/2+extent;
+    if(outside && !ally(peer))return;
     const edge=outside?Math.max(Math.abs(dx)/Math.max(1,width/2-104),Math.abs(dy)/Math.max(1,height/2-110)):1;
     ctx.save();
     ctx.translate(dx/edge,dy/edge);
     const locked=combat.locked?.(peer.id);
-    ctx.fillStyle=group && peer.group===group?"#80ffbe":locked?"#ff716d":"#74f8ff";
+    ctx.fillStyle=ally(peer)?"#80ffbe":locked?"#ff716d":"#74f8ff";
     if(!outside){
       if(!landing)peer.screen={dx,dy,r:Math.max(18,size*.55)};
-      if(locked){
-        ctx.strokeStyle="#ff5145";ctx.lineWidth=2;
-        ctx.beginPath();ctx.arc(0,0,size*.59,0,Math.PI*2);ctx.stroke();
-      }
       ctx.save();
       if(landing){
         drawLandingEffects(scale,model,door,dock[3]);
@@ -294,9 +294,10 @@ const squad = (() => {
       ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-6,-7);ctx.lineTo(-6,7);ctx.fill();ctx.restore();
     }
     ctx.font="bold 14px Arial";ctx.textAlign="center";ctx.lineWidth=4;ctx.strokeStyle="#061623";
-    const hp=locked?combat.targetHp(peer.id):null;
-    const label=peer.name+(hp!=null?" · "+hp+"/22":"")+(outside?" · "+formatRange(Math.hypot(tx-x,ty-y)):"");
-    const dyLabel=outside?24:-size*0.6;
+    const bar=!outside && !landing && peer.hp!=null;
+    if(bar)combat.drawHealth(peer.hp,scale,model);
+    const label=peer.name+(outside?" · "+formatRange(Math.hypot(tx-x,ty-y)):"");
+    const dyLabel=outside?24:bar?-(109+74*Math.max(0,(model.scale||1)-1))*scale-6:-size*0.6;
     ctx.strokeText(label,0,dyLabel);ctx.fillText(label,0,dyLabel);
     ctx.restore();
   }
@@ -309,7 +310,7 @@ const squad = (() => {
   function burst(data){
     if(socket?.readyState===1 && !connecting)socket.send(JSON.stringify(data));
   }
-  return {join,prepare,draw,publish,burst,repair,random,ping:()=>ping,offset:()=>pad*135,pad:()=>pad,peers:()=>[...pilots.values()].filter(p=>p.state && !p.state[4]),online:!!epoch};
+  return {ally,visible:id=>!!pilots.get(id)?.screen,join,prepare,draw,publish,burst,repair,random,ping:()=>ping,offset:()=>pad*135,pad:()=>pad,peers:()=>[...pilots.values()].filter(p=>p.state && !p.state[4]),online:!!epoch};
 })();
 
 // A sala de teste não grava o progresso do piloto no navegador nem no servidor.

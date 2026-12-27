@@ -15,6 +15,9 @@ const fleet=(()=>{
     {title:"Rota Sul C1",image:hauler,limits:[520,300,200],skill:"Coleta de carga",price:0,key:"rotasul.c1",scale:.88,slots:15,description:"15 espaços no porão e 2 suportes para cargas pequenas. Pressione 3 para puxar uma carga perdida com o raio trator."}
   ];
   models.push({title:"Sentinela P1",image:fighter,limits:[440,300],skill:"Patrulha",price:0,key:"sentinela.p1",scale:.9,description:"Caça leve da Sentinela. Ative a batalha com 2 e use Tab para selecionar um pirata."});
+  const titan=new Image();
+  titan.src="imagens/naves/garra-tita.png";
+  models.push({title:"Garra Titã",image:titan,limits:[440,300],skill:"Canhão",price:0,key:"garra.tita",scale:3,hp:1000,description:"Protótipo secreto. Ataque automático de 1 a 3. Tecla 1 dispara o canhão de 100 de dano. V ativa viagem."});
   const dealer=document.querySelector("#dealer");
   const find=selector=>dealer.querySelector(selector);
   const buttons=dealer.querySelectorAll(".models button");
@@ -37,9 +40,14 @@ const fleet=(()=>{
     outlines.length=0;
     scanning=false;
     modeButtons[2].hidden=model.limits.length<3;
-    modeButtons[0].querySelector("b").textContent=index===4?"V":"1";
+    modeButtons[0].querySelector("b").textContent=index>=4?"V":"1";
     if(mode>model.limits.length)selectMode(1);
     modeButtons[2].lastChild.textContent=" "+model.skill;
+    document.querySelector("#damageMin").textContent=index===5?1:2;
+    document.querySelector("#damageMax").textContent=index===5?3:6;
+    const skill=document.querySelector("#burstSkill");
+    skill.title=index===5?"Canhão · 100 de dano · Recarga de 1 s":"Rajada tripla · 1 a 2 de dano por tiro · Recarga de 60 s";
+    skill.setAttribute("aria-label",index===5?"Canhão":"Rajada tripla");
     const profile=document.querySelector(".blueprint img");
     profile.src=ship.src;profile.alt=model.title;
     document.querySelector(".shipName").textContent=model.title.toUpperCase();
@@ -63,6 +71,10 @@ const fleet=(()=>{
     find("p").textContent=model.description;
     find("#specialty").textContent=model.limits.length===3?model.skill:"Modos";
     dealer.querySelectorAll("dd").forEach((el,i)=>{if(i<3)el.textContent=model.limits[i]??"Viagem e batalha"});
+    find(".specs small").textContent=index===5?"PROTÓTIPO SECRETO":"NÍVEL 1";
+    const stats=dealer.querySelectorAll("dd");
+    stats[3].textContent=index===5?"1 – 3":"2 – 6";
+    stats[4].textContent=model.hp||22;
     const free=career.offered(index);
     buy.textContent=free || (sale && model.price===0)?"Retirar nave grátis":sale?"Comprar · "+model.price+" CR":current===index?"Equipada":"Equipar nave";
     buy.disabled=!fits(model) || (!free && (sale?station.credits()<model.price:current===index));
@@ -74,7 +86,9 @@ const fleet=(()=>{
     }
     find("#shipNote").textContent=free?"Sua primeira nave e missão estão disponíveis aqui.":sale && !model.price?"Grátis durante o teste. Retire a nave para usá-la em todos os hangares.":sale?"A compra libera a nave em todos os hangares.":"A carga acompanha você. Cada nave mantém o próprio casco.";
   }
+  let taps=0;
   function open(index){
+    taps=0;
     const model=models[index],brand=brandOf(model);
     market.portrait(dealer,["","raspagem","vesta-conves","rota-sul-portas","policia"][index],"seller");
     dealer.setAttribute("aria-label","Estaleiro "+brand);
@@ -86,7 +100,12 @@ const fleet=(()=>{
     display(index);
     dealer.showModal();
   }
-  buttons.forEach(b=>b.onclick=()=>display(Number(b.dataset.model)));
+  buttons.forEach(b=>b.onclick=()=>{
+    const index=Number(b.dataset.model);
+    taps=index===1?taps+1:0;
+    if(taps===3){taps=0;display(5)}
+    else display(index);
+  });
   buy.onclick=()=>{
     const model=models[selected];
     if(!fits(model))return;
@@ -104,9 +123,9 @@ const fleet=(()=>{
   };
   rent.onclick=()=>{equip(1);display(1)};
   find("#closeDealer").onclick=()=>dealer.close();
-  return {tug,loner,miner,hauler,fighter,restore,open,name:()=>models[current].title,
+  return {titan,maxHp:()=>models[current].hp||22,flightScale:(model,lift)=>model===models[5]?1+2*lift:model.scale||1,tug,loner,miner,hauler,fighter,restore,open,name:()=>models[current].title,
     id:()=>current,model:(index=current)=>models[index]||models[0],
-    hullId:()=>current===1 && !models[1].owned?4:current===4?5:current,
+    hullId:()=>current===1 && !models[1].owned?4:current>=4?current+1:current,
     canMine:()=>current===2,
     scraper:()=>current===1,limit:mode=>models[current].limits[mode-1],
     busy:()=>dealer.open,

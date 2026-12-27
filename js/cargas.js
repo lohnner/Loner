@@ -261,7 +261,7 @@ const salvage = (() => {
     if (!fromShip || current?.storage) cell.onclick=()=>transfer(fromShip,index);
   }
   function repair(){
-    if(repairing || combat.repairTime()!=null || !robots || !combat.hp() || combat.hp()>=22) return;
+    if(repairing || combat.repairTime()!=null || !robots || !combat.hp() || combat.hp()>=fleet.maxHp()) return;
     repairing=true;
     combat.repair(false,started=>{
       repairing=false;
@@ -278,9 +278,9 @@ const salvage = (() => {
     const elapsed=combat.repairTime(),hp=combat.hp();
     const busy=elapsed!=null;
     const button=el("repairHull"),readout=el("hullReadout");
-    const disabled=!robots || hp>=22 || busy || repairing;
+    const disabled=!robots || hp>=fleet.maxHp() || busy || repairing;
     if(button.disabled!==disabled) button.disabled=disabled;
-    const text="Casco "+hp+"/22 · "+(busy?"Reparo "+Math.floor(elapsed)+"/8 s":hp===22?"Casco intacto":!robots?"Compre na Forja":"+1 por segundo por 8 s");
+    const text="Casco "+hp+"/"+fleet.maxHp()+" · "+(busy?"Reparo "+Math.floor(elapsed)+"/8 s":hp===fleet.maxHp()?"Casco intacto":!robots?"Compre na Forja":"+1 por segundo por 8 s");
     if(readout.textContent!==text) readout.textContent=text;
   }
   function appendItem(cell,entry){

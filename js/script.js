@@ -569,7 +569,7 @@ function drawLandingEffects(scale,model,door,t){
   }
   ctx.save();
   ctx.scale(scale,scale);
-  drawTouchdown(148*(model.scale||1),door,t);
+  drawTouchdown(148*Math.min(1,model.scale||1),door,t);
   ctx.restore();
 }
 function drawTouchdown(size,door,t) {
@@ -649,7 +649,7 @@ function drawMap() {
   const active = !!target || hunt || guideToOre();
   const goal = target || (hunt ? combat.base : ore);
   const destination = assigned || home;
-  const mates=squad.peers();
+  const mates=squad.peers().filter(squad.ally);
   const points=[{x,y},...mates.map(({state})=>({x:state[0],y:state[1]})),destination,home,...knownPorts];
   if(active) points.push(goal);
   if(known) points.push(combat.base);
@@ -803,7 +803,7 @@ addEventListener("keydown", e => {
     e.preventDefault();
     return combat.selectNearest();
   }
-  if(fleet.id()===4 && flight==="free" && !paused){
+  if(fleet.id()>=4 && flight==="free" && !paused){
     if(e.code==="KeyV")return selectMode(1);
     if(modeKey?.[1]==="1")return combat.burst();
   }
@@ -1011,7 +1011,7 @@ function fly(dt) {
   // O casco assenta no piso enquanto a sombra se aproxima dele.
   ctx.translate(0,size*.05*(1-lift));
   ctx.rotate(angle);
-  const hull = size * (fleet.model().scale || 1) * (0.78 + 0.22*lift);
+  const hull = size * fleet.flightScale(fleet.model(),lift) * (0.78 + 0.22*lift);
   ctx.scale(hull, hull);
   if (flight==="free") drawModeBorder();
   ctx.save();
@@ -1062,7 +1062,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 if (!testePiratas && !testeCobre && !testPort) radio.showModal();
-Promise.all([fleet.loner.decode(),fleet.tug.decode(),fleet.miner.decode(),fleet.hauler.decode(),fleet.fighter.decode(),recovery.image.decode(),sky.decode(),carrier.decode(),landingDeck.decode(),rock.decode(), ...outposts.map(port=>port.hull.decode())]).then(() => {
+Promise.all([fleet.loner.decode(),fleet.tug.decode(),fleet.miner.decode(),fleet.hauler.decode(),fleet.fighter.decode(),fleet.titan.decode(),recovery.image.decode(),sky.decode(),carrier.decode(),landingDeck.decode(),rock.decode(), ...outposts.map(port=>port.hull.decode())]).then(() => {
   last = performance.now();
   // Em abas ocultas o navegador pode suspender requestAnimationFrame.
   setInterval(()=>{ if (document.hidden) advanceGame(); },100);
@@ -1235,7 +1235,7 @@ function drawField(size) {
   }
   if(!fleet.canMine()){
     mine.hidden=true;
-    hint.textContent=(fleet.id()===4?"V":"1")+" · Viagem   /   2 · Batalha";
+    hint.textContent=(fleet.id()>=4?"V":"1")+" · Viagem   /   2 · Batalha";
     if(mission==="complete")task.querySelector("b").textContent=fleet.name()+" · Porão "+salvage.used()+"/"+capacity;
     return;
   }

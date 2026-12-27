@@ -57,7 +57,7 @@ function basic(){
   assert.equal(advance(60,false),0,"O resgate reparou sem autorização");
   assert(game.repair(1,true),"Falha no kit de emergência");
   assert(!game.repair(1,true),"Kit de emergência repetido");
-  for(let i=1;i<=8;i++) assert.equal(advance(1,false),i);
+  assert.equal(game.snapshot(1).hp,22,"O resgate deve restaurar todo o casco");
   assert.equal(game.snapshot(1).repairTime,null);
   stage="destroço após o combate";
   const volley=require("./js/batalha.js")();
@@ -115,6 +115,23 @@ function basic(){
   assert(duel.snapshot(2).hp<22);
   assert.equal(duel.snapshot(1).hp,22);
   assert.equal(duel.snapshot(2).impacts[0].owner,0);
+  stage="Canhão e casco da Titã";
+  const titans=require("./js/batalha.js")();
+  function fireTitan(t,skill){
+    titans.input(2,[450,0,0,1,0,t,1,-1,0,6]);
+    titans.input(1,[0,0,0,1,0,t,1,5,0,6,...(skill?[1]:[])]);
+    titans.tick(.3);
+  }
+  fireTitan(0,false);
+  const hpTitan=titans.snapshot(2).hp;
+  assert(hpTitan>=997 && hpTitan<=999);
+  fireTitan(300,true);
+  assert.equal(titans.snapshot(2).hp,hpTitan-100);
+  fireTitan(600,true);
+  assert.equal(titans.snapshot(2).hp,hpTitan-100);
+  titans.team(1,1);titans.team(2,1);
+  titans.tick(1);fireTitan(1900,true);
+  assert.equal(titans.snapshot(2).hp,hpTitan-100);
   stage="interpolação das naves remotas";
   testRemoteFlight();
 }
@@ -128,7 +145,7 @@ function testRemoteFlight(){
     location:new URL("http://127.0.0.1:8789/"),URL,WebSocket:class{constructor(){return socket}},
     document:{documentElement:{dataset:{room:"1"}},querySelector:()=>({}),createElement:()=>({getContext:()=>ctx})},
     addEventListener:noop,setTimeout:noop,setInterval:noop,clearTimeout:noop,next:{click:noop},performance:{now:()=>now},
-    fleet:{model:()=>({image:sprite})},combat:{drawRobots:noop},formatRange:String,ctx,x:0,y:0,width:20000,height:900
+    fleet:{flightScale:()=>1,model:()=>({image:sprite})},combat:{drawRobots:noop},formatRange:String,ctx,x:0,y:0,width:20000,height:900
   });
   room.join("Observador");
   socket.onmessage({data:'{"join":1,"pad":0,"capacity":16}'});
@@ -157,8 +174,9 @@ function testRemoteFlight(){
   ]){
     send([0,0,0,0,1,stamp]);
     send([dx,dy,angle,1,0,stamp+=50]);
-    rendered=false;
+    rendered=false;position=null;
     room.draw(1);
+    if(!visible)assert.equal(position,null,"Piloto fora do grupo indicado na borda");
     assert.equal(rendered,visible,"Recorte da nave na borda "+dx+","+dy);
   }
 }
