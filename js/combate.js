@@ -41,7 +41,7 @@ const combat=(()=>{
     const text=seconds>0 ? String(Math.ceil(seconds)) : "";
     if(timer.textContent!==text) timer.textContent=text;
   }
-  const pullSkill=document.querySelector("#pullSkill"),boxImage=pullSkill.querySelector("img");
+  const pullPanel=document.querySelector("#pullPanel"),pullSkill=document.querySelector("#pullSkill"),boxImage=pullSkill.querySelector("img");
   function nearestBox(){
     let best,dist=world.pullRange;
     for(const box of state.boxes||[]){
@@ -111,7 +111,7 @@ const combat=(()=>{
   }
   function updateSkills(){
     const free=flight==="free";
-    if(skills.hidden===free) skills.hidden=!free;
+    if(skills.hidden===free) skills.hidden=pullPanel.hidden=!free;
     if(!free) return;
     const pulling=state.boxes?.find(b=>b.owner===state.pilot);
     countdown(pullSkill,pulling?(1-pulling.progress)*5:0);

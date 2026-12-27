@@ -70,6 +70,7 @@
         <div><span>Experiência</span><b id="earnedXP">0 XP</b></div>
         <div><span>Balanço</span><b id="netCredits">0 CR</b></div>
       </div>
+      <div class="module" id="pullMount"></div>
       <div class="module actions"><h3><i>ϟ</i> <span id="actionTitle">Habilidades</span></h3><div id="skillMount"></div><div id="deckActions"></div></div>
     </div>
     <div id="flightLog" class="module">
@@ -204,6 +205,12 @@
       <div><output>0,000</output> UA/s</div>
       <div class="track"><div></div></div>
     </div>
+    <div id="pullPanel" hidden>
+      <h3><i>▣</i> Cargas</h3>
+      <button id="pullSkill" title="5 · Puxar contêiner por 5 segundos" aria-label="Puxar contêiner" aria-keyshortcuts="5">
+        <img src="imagens/itens/conteiner.png" alt=""><span>5</span><b></b><strong>Puxar contêiner</strong><small></small>
+      </button>
+    </div>
     <div id="skills" role="group" aria-label="Habilidades da nave" hidden>
       <button id="autoAttack" title="Tab · Selecionar alvo · 2 para atacar" aria-label="Selecionar alvo" aria-keyshortcuts="Tab">
         <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -229,9 +236,7 @@
         <span>1</span><b></b>
       </button>
       <i aria-hidden="true"></i>
-      <button id="pullSkill" title="5 · Puxar contêiner por 5 segundos" aria-label="Puxar contêiner" aria-keyshortcuts="5">
-        <img src="imagens/itens/conteiner.png" alt=""><span>5</span><b></b><small></small>
-      </button>
+      <i aria-hidden="true"></i>
       <i aria-hidden="true"></i>
     </div>
     <div class="flightHelp">

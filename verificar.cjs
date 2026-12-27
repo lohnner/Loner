@@ -670,6 +670,11 @@ async function browserTest(){
       }
       throw Error("Contêiner ausente");
     });
+    assert(await p.evaluate(()=>{
+      const panel=document.querySelector("#pullMount"),skills=document.querySelector("#skills");
+      return panel.querySelector("#pullSkill") && !skills.querySelector("#pullSkill") &&
+        panel.getBoundingClientRect().bottom<=skills.getBoundingClientRect().top;
+    }));
     await p.keyboard.press("5");
     await p.waitForFunction(()=>document.querySelector("#pullSkill b").textContent!=="");
     await p.evaluate(()=>{for(let i=0;i<105;i++)combat.tick(.05,performance.now(),false)});

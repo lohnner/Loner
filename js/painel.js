@@ -5,7 +5,7 @@ const bridgeUI=(()=>{
   const radar=el("radar");
   const mounts=[
     [miniMap,"radarMount"],[task,"ordersMount"],[el("vitals"),"meters"],
-    [document.querySelector(".speed"),"speedMount"],[el("skills"),"skillMount"]
+    [document.querySelector(".speed"),"speedMount"],[el("pullPanel"),"pullMount"],[el("skills"),"skillMount"]
   ].map(([node,id])=>{
     const anchor=document.createComment(id);
     node.before(anchor);
@@ -157,7 +157,7 @@ const bridgeUI=(()=>{
     const rail=el("starboard"),summary=el("sessionPanel");
     const available=rail.clientHeight-el("quickSlots").parentElement.offsetHeight
       -el("meters").parentElement.offsetHeight-el("shipArt").closest(".module").offsetHeight
-      -el("skillMount").parentElement.offsetHeight;
+      -el("skillMount").parentElement.offsetHeight-el("pullMount").offsetHeight;
     summary.hidden=available<122;
   }
   const brasilia=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});

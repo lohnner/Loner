@@ -91,8 +91,8 @@
 }
 #bridge h3 i { font:16px 'Segoe UI Symbol',sans-serif; color:var(--amber) }
 #bridge small { font:12px Consolas,monospace; color:var(--ice); margin-left:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-#bridge button { font:bold 12px 'Segoe UI',sans-serif; width:auto; height:26px; border-radius:3px; background:linear-gradient(#263949,#15202b); border-color:#394d60 }
-#bridge button:disabled { opacity:.55; cursor:default }
+#bridge button:not(:where(#pullSkill)) { font:bold 12px 'Segoe UI',sans-serif; width:auto; height:26px; border-radius:3px; background:linear-gradient(#263949,#15202b); border-color:#394d60 }
+#bridge button:disabled:not(:where(#pullSkill)) { opacity:.55; cursor:default }
 #radarMount { padding:6px 7px 0 }
 #bridge aside { position:static; width:100% }
 #bridge aside #radar {
@@ -149,7 +149,15 @@
 #quickSlots b { position:absolute; right:1px; bottom:0; color:#fff5bf; background:#071424cf; font-size:11px }
 #bridge #openHold { width:calc(100% - 16px); margin:0 8px 8px; color:#ffcc83 }
 #pods { margin:0 8px 6px; font-size:12px; color:var(--ice) }
-#bridge .actions { margin-top:auto }
+#pullMount { margin-top:auto }
+#pullMount:has(#pullPanel[hidden]),.aboard #pullMount { display:none }
+#bridge #pullMount:has(#pullPanel[hidden]) + .actions,.aboard #bridge .actions { margin-top:auto }
+@media(max-height:760px){
+  #bridge #pullSkill { height:34px; margin:3px 5px }
+}
+@media(max-height:680px){
+  #bridge #pullPanel h3 { display:none }
+}
 #sessionPanel>div { display:flex; justify-content:space-between; padding:5px 10px; font-size:12px; color:#bbd0dd }
 #earnedXP { color:#ffcc78 }
 #netCredits { color:#8ce7c4 }
