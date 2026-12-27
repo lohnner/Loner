@@ -3,7 +3,7 @@ const squad = (() => {
   const epoch=publicGame?20261226:Number(document.documentElement.dataset.room);
   const badge=document.querySelector("#crew");
   const pilots=new Map(),sprites=new Map();
-  let socket,slot=0,pad=0,limit=16,connecting=false,leaving=false;
+  let ticket,socket,slot=0,pad=0,limit=16,connecting=false,leaving=false;
   let group=0,inviteTimer;
   const actions=document.querySelector("#pilotActions"),invite=document.querySelector("#partyInvite"),leave=document.querySelector("#partyLeave");
   function option(panel,label,run){
@@ -40,7 +40,10 @@ const squad = (() => {
         burst({party:"invite",id});
         bridgeUI.log("Convite enviado a "+peer.name+".");
       });
-      option(actions,"Atacar",()=>combat.attackPilot(id)).className="hostile";
+      const safe=combat.protectedAt(x,y) || combat.protectedAt(peer.state[0],peer.state[1]);
+      const attack=option(actions,safe?"Protegido · PvE":"Atacar",()=>combat.attackPilot(id));
+      attack.disabled=safe;
+      if(!safe)attack.className="hostile";
     }
     actions.hidden=false;
     actions.style.left=Math.min(e.clientX,innerWidth-actions.offsetWidth-8)+"px";
@@ -86,7 +89,7 @@ const squad = (() => {
       peer.jitter=Math.max(peer.jitter*Math.exp(-dt/5000),Math.min(180,late));
     }
     peer.arrival=now;
-    samples.push({x,y,a,l,t,dock:peer.dock,engine:peer.engine||0});
+    samples.push({x,y,a,l,t,roll:peer.roll||0,dock:peer.dock,engine:peer.engine||0});
     if(samples.length>24)samples.shift();
   }
   const shortAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -115,6 +118,7 @@ const squad = (() => {
     view.y+=(p.y+(q.y-p.y)*u-view.y)*blend;
     view.a+=shortAngle(a-view.a)*blend;
     view.l=p.l+(q.l-p.l)*Math.min(1,u);
+    view.roll=Math.max(0,(u>=1?q:p).roll-Math.max(0,peer.playTime-(u>=1?q:p).t)/2000);
     view.engine=u>=1?q.engine:p.engine;
     view.dock=u>=1?q.dock:p.dock;
     if(p.dock && q.dock && p.dock[0]===q.dock[0] && p.dock[1]===q.dock[1] && u<1){
@@ -145,9 +149,13 @@ const squad = (() => {
     }
     socket=publicGame?gameConnection():new WebSocket(new URL("voo",location.href).href.replace(/^http/,"ws"));
     const timer=setTimeout(()=>{if(socket.readyState===0)socket.close()},10000);
-    socket.onopen=()=>{clearTimeout(timer);socket.send(JSON.stringify({name}))};
+    socket.onopen=()=>{clearTimeout(timer);socket.send(JSON.stringify({name,resume:ticket}))};
     socket.onmessage=e=>{
       const data=JSON.parse(e.data);
+      if(data.fit===false)salvage.fitFailed();
+      if(data.stock)market.receive(data.stock,data.receipt);
+      if(data.restored!=null)salvage.restoreHold(data.restored);
+      if(data.loot)salvage.collected(data.loot);
       if(data.invite)return invitation(data);
       if(data.occupied)return rejectDock(...data.occupied);
       if("repairStarted" in data){
@@ -158,6 +166,7 @@ const squad = (() => {
       }
       if(data.join){
         const first=!slot;
+        ticket=data.ticket;
         slot=data.join;
         pad=data.pad;
         limit=data.capacity;
@@ -205,6 +214,7 @@ const squad = (() => {
       if(data.fight)combat.receive(data.fight);
     };
     socket.onclose=e=>{
+      salvage.cancelClaim();
       repairReply?.(0);
       repairReply=null;
       clearTimeout(timer);
@@ -258,7 +268,7 @@ const squad = (() => {
     if(landing && dock[2]===0)return;
     const dx=(tx-x)*scale,dy=(ty-y)*scale;
     const model=fleet.model(peer?.model ?? Number(!!peer?.scraper));
-    const size=148*scale*fleet.flightScale(model,l)*(0.78+0.22*l);
+    const size=148*scale*(model.scale||1)*(0.78+0.22*l);
     // Deixe o canvas recortar a nave até que o último canto do sprite saia da tela.
     const extent=size*.5*(Math.abs(Math.cos(a))+Math.abs(Math.sin(a)));
     const outside=Math.abs(dx)>width/2+extent || Math.abs(dy)>height/2+extent;
@@ -289,12 +299,13 @@ const squad = (() => {
       if(peer.drawn.engine){
         ctx.save();
         ctx.scale(size,size);
-        drawThruster(peer.drawn.engine,l,model);
+        drawThruster(peer.drawn.engine,l);
         ctx.restore();
       }
-      ctx.drawImage(blueShip,-size/2,-size/2,size,size);
       ctx.scale(size,size);
-      combat.drawRobots(ctx,peer?.repairTime);
+      if(!landing && peer.drawn.roll)drawRoll(blueShip,peer.drawn.roll);
+      else ctx.drawImage(blueShip,-.5,-.5,1,1);
+      if(peer.repairLeft>0)combat.drones(peer.repairLeft);
       ctx.restore();
       if(door && Math.hypot(tx-door.x,ty-door.y)<door.w){ctx.restore();return}
     }else{
@@ -303,7 +314,7 @@ const squad = (() => {
     }
     ctx.font="bold 14px Arial";ctx.textAlign="center";ctx.lineWidth=4;ctx.strokeStyle="#061623";
     const bar=!outside && !landing && peer.hp!=null;
-    if(bar)combat.drawHealth(peer.hp,scale,model);
+    if(bar)combat.drawHealth(peer.hp,scale,model,peer.maxHp);
     const label=peer.name+(outside?" · "+formatRange(Math.hypot(tx-x,ty-y)):"");
     const dyLabel=outside?24:bar?-(109+74*Math.max(0,(model.scale||1)-1))*scale-6:-size*0.6;
     ctx.strokeText(label,0,dyLabel);ctx.fillText(label,0,dyLabel);

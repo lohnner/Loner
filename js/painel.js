@@ -2,7 +2,7 @@
 const bridgeUI=(()=>{
   const el=id=>document.getElementById(id);
   const wide=matchMedia("(min-width: 980px) and (min-height: 610px)");
-  const svg=miniMap.querySelector("svg");
+  const radar=el("radar");
   const mounts=[
     [miniMap,"radarMount"],[task,"ordersMount"],[el("vitals"),"meters"],
     [document.querySelector(".speed"),"speedMount"],[el("skills"),"skillMount"]
@@ -27,7 +27,7 @@ const bridgeUI=(()=>{
   function setZoom(value){
     zoom=Math.max(-1,Math.min(3,value));
     const r=[95,80,60,44,30][zoom+1];
-    svg.setAttribute("viewBox",[-r,-r,2*r,2*r].join(" "));
+    radar.dataset.radius=[32000,16000,12000,7500,3000][zoom+1];
     el("deckRadar").firstElementChild.style.scale=80/r;
     el("zoomIn").disabled=zoom===3;
     el("zoomOut").disabled=zoom===-1;
@@ -73,7 +73,7 @@ const bridgeUI=(()=>{
     text("earnedXP","+"+earned+" XP");
   });
   const meters=el("meters").firstElementChild;
-  let hp=22,model=-1,lastMode,lastTask,credits,frames=0,last=performance.now();
+  let hp=28,model=-1,lastMode,lastTask,credits,frames=0,last=performance.now();
   const text=(id,value)=>{if(el(id).textContent!==value)el(id).textContent=value};
   const hall=el("hall"),walker=el("walker"),plan=el("deckRadar").firstElementChild;
   let lastRoom="";
@@ -84,7 +84,7 @@ const bridgeUI=(()=>{
       return;
     }
     const port=outposts.find(site=>site.bays.includes(bay));
-    const room=hall.classList.contains("inCabin")?"Cabine do piloto":
+    const room=hall.classList.contains("inCabin")?"Cabine de "+nickname:
       hall.classList.contains("sorting")?"Sala de cargas":"Convés";
     const label=(port?.name || "Nave-mãe")+" · "+room;
     if(lastRoom!==label && !hall.classList.contains("crossing")){
@@ -105,11 +105,11 @@ const bridgeUI=(()=>{
     dot.style.left=walker.style.left;
     dot.style.top=walker.style.top;
     plan.style.transformOrigin=walker.style.left+" "+walker.style.top;
-    text("deckOrders",career.active()?career.description():"Clique em um local ou use WASD para caminhar e E para interagir.");
+    text("deckOrders","Clique em um local ou use WASD para caminhar e E para interagir.");
   }
   function refresh(){
-    if(!nickname || mission==="welcome")return;
-    const health=combat.hp(),balance=station.credits();
+    if(!nickname || gameStage==="welcome")return;
+    const health=combat.hp(),balance=salvage.account();
     if(sessionStart===undefined){
       sessionStart=performance.now();
       initialCredits=balance;
@@ -128,7 +128,7 @@ const bridgeUI=(()=>{
       text("shipMode",name);
       log("Modo "+name+" ativado.");
     }
-    if(credits!==undefined && credits!==balance)log((balance>credits?"+":"")+(balance-credits)+" CR · Saldo "+balance+" CR.");
+    if(credits!==undefined && credits!==balance)log((balance>credits?"+":"")+(balance-credits)+" CR · Conta "+balance+" CR.");
     credits=balance;
     if(hp!==health){
       log(health<hp?"Casco atingido · −"+(hp-health)+" PV":"Casco recuperado · +"+(health-hp)+" PV",2);
@@ -153,8 +153,6 @@ const bridgeUI=(()=>{
     }
     text("occupied",salvage.used()+" / "+capacity);
     text("coords","X "+Math.round(x)+"   Y "+Math.round(y));
-    el("pods").hidden=model!==3;
-    if(model===3)text("pods","Cargas pequenas   "+lostCargo.count()+" / 2");
     salvage.quickInventory();
     const rail=el("starboard"),summary=el("sessionPanel");
     const available=rail.clientHeight-el("quickSlots").parentElement.offsetHeight
@@ -162,6 +160,15 @@ const bridgeUI=(()=>{
       -el("skillMount").parentElement.offsetHeight;
     summary.hidden=available<122;
   }
+  const brasilia=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  function updateClock(){
+    const now=Date.now();
+    text("brasilia",brasilia.format(now)+" BRT");
+    const next=(Math.floor(now/3600000)+1)*3600000;
+    el("brasilia").title="Horário de Brasília · Novos contêineres em Oris às "+brasilia.format(next);
+  }
+  updateClock();
+  setInterval(updateClock,1000);
   function frame(now){
     if(!frames)last=now;
     frames++;

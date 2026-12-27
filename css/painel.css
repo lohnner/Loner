@@ -1,4 +1,5 @@
 #bridge,#frameRate,#panels { display:none }
+#brasilia { font:600 12px Consolas,monospace; color:#a5edff; white-space:nowrap; pointer-events:auto; text-shadow:0 1px 3px #020819 }
 #ping { display:none }
 .cockpit #ping:not([hidden]) { display:block; margin-right:6px; font:12px Consolas,monospace; white-space:nowrap }
 #locationName,#bridge #deckRadar,#deckOrders,#deckActions { display:none }
@@ -25,7 +26,6 @@
   font-size:clamp(10px,1.38cqw,15px); line-height:1.15; border-radius:6px;
 }
 .cockpit #hall :is(#toSorting,#fromSorting,#fridge) { max-width:17% }
-.cockpit #pump img { height:8cqw }
 .cockpit #walkHint { font-size:clamp(10px,1.4cqw,14px); padding:5px 9px }
 .cockpit.aboard h1 { visibility:visible }
 .cockpit.aboard #frameRate { margin-right:6px }
@@ -95,14 +95,14 @@
 #bridge button:disabled { opacity:.55; cursor:default }
 #radarMount { padding:6px 7px 0 }
 #bridge aside { position:static; width:100% }
-#bridge aside svg {
+#bridge aside #radar {
   margin:auto; max-height:33vh; border:1px solid #345674; border-radius:2px;
   background:radial-gradient(ellipse at 80% 25%,#16335288,transparent 65%),radial-gradient(#73d8ff4d .7px,transparent 1px) 0 0/23px 31px,#040d18;
   box-shadow:inset 0 0 28px #0b436877;
 }
 #bridge aside div { font:600 12px 'Segoe UI',sans-serif; margin:4px 0; gap:4px }
 #bridge #distance { white-space:nowrap }
-#bridge #pilot { filter:drop-shadow(0 0 3px #ff8a1e) }
+#radar { object-fit:contain; height:auto }
 .mapTools { display:grid; grid-template-columns:29px 1fr 29px; gap:4px; padding:3px 7px 7px }
 #xpRows { padding:4px 10px 8px }
 #xpRows>div { display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:3px 6px; margin-top:6px; font-size:12px }
@@ -124,20 +124,21 @@
 #meters>div:first-child i { position:absolute; inset:0; background:linear-gradient(#eb6164,#a72b41) }
 #meters>div:first-child :is(span,b) { position:relative }
 #meters #vitals:not([hidden]) { position:static; width:100%; padding:0; border:none; background:none; box-shadow:none; display:grid; grid-template-columns:1fr; gap:5px; font-size:11px }
-#meters #vitals b { grid-row:3; font-size:14px; font-weight:bold; color:#ffcb6d; text-align:right; padding-top:3px }
-#meters #vitals b:before { content:'Créditos'; float:left; color:#c8d6df; font-size:12px }
+#meters #vitals b { grid-row:2; font-size:14px; font-weight:bold; color:#ffcb6d; text-align:right; padding-top:3px }
+#meters #vitals b:before { content:'Conta'; float:left; color:#c8d6df; font-size:12px }
 #meters #vitals em,#meters #vitals span { z-index:1; padding-left:6px; color:white; text-shadow:0 1px 2px #000 }
 #meters #vitals em,#meters #vitals div:first-of-type { grid-area:1/1 }
-#meters #vitals span,#meters #vitals div:last-of-type { grid-area:2/1 }
+
 #meters #fuelFill { background:linear-gradient(#248ace,#164586) }
-#meters #satietyFill { background:linear-gradient(#d09231,#865114) }
-#meters .hungry #satietyFill,#meters #fuel.low+div i { background:#bf4135 }
+#meters #fuel.low+div i { background:#bf4135 }
 .shipView { display:grid; grid-template-columns:50% auto; align-items:center; padding:7px 10px; gap:6px; background:radial-gradient(circle at 25% 48%,#1a405c,transparent 58%),#08111b }
 #shipArt { width:100%; height:clamp(75px,14vh,165px); object-fit:contain; filter:drop-shadow(0 4px 5px #000b) }
 #shipSpecs { display:grid; gap:5px; font-size:11px; color:#98b2c8 }
 #shipSpecs b { color:white; display:block; font-size:12px }
 #speedMount { padding:6px 10px 9px; border-top:1px solid #233a4b }
 #speedMount .speed { font-size:10px; letter-spacing:.7px; display:grid; grid-template-columns:auto auto; align-items:center; justify-content:space-between }
+#boostStatus.active { color:#64f4ff }
+#boostStatus.cooling { color:#ffbe68 }
 #speedMount output { font-size:16px; letter-spacing:0 }
 #speedMount .track { grid-column:1/-1; width:100%; margin-top:3px }
 #quickSlots { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:8px }
@@ -191,3 +192,18 @@
   #speedMount { padding:3px 8px 5px }
   #bridge #openHold { margin-bottom:4px; height:23px }
 }
+
+#zoneAlert:not([hidden]) { position:fixed; top:calc(var(--top, 12px) + 46px); left:50%; transform:translateX(-50%); z-index:20; padding:9px 17px; border:1px solid #eb4b41; background:#210709ed; color:#ff6464; box-shadow:0 0 20px #ff301c33; border-radius:6px; text-align:center; font:800 clamp(14px,1.5vw,20px) system-ui; pointer-events:none }
+
+#useKit:disabled { cursor:default; opacity:.9 }
+:is(#sendCredits,#useKit) {
+  display:none; width:max-content; height:auto; position:fixed; inset:auto; margin:0; border:1px solid #618aa7;
+  background:linear-gradient(115deg,#162d43,#081522); color:#f3fbff;
+  box-shadow:0 6px 20px #000a; padding:10px 14px; border-radius:7px;
+  text-align:left; font:bold 14px system-ui; cursor:pointer;
+}
+:is(#sendCredits,#useKit):popover-open { display:flex; align-items:center; gap:10px }
+:is(#sendCredits,#useKit) img { width:32px; height:32px }
+:is(#sendCredits,#useKit) small { display:block; margin-top:2px; color:#ffcf71; font-size:12px }
+:is(#sendCredits,#useKit):is(:hover,:focus-visible) { border-color:#68f5ff; background:#173953 }
+#cargo.looting:not(.storing) #cacheSlots { grid-template-columns:repeat(4,minmax(0,1fr)); max-height:40vh; overflow:auto }

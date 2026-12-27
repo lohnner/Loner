@@ -8,17 +8,17 @@ const {WebSocketServer}=require(fs.existsSync(path.join(dir,"package","package.j
 const port=process.argv.includes("--alternate")?8791:8789;
 const previousRoom=process.env.LONER_ROOM;
 const prefix=/^\/[a-f0-9]{40}\/$/.test(previousRoom) ? previousRoom : "/"+crypto.randomBytes(20).toString("hex")+"/";
-const files=new Set(("vendor/peerjs/peerjs.min.js js/conexao.js css/mercado.css css/painel.css js/mercado.js js/niveis.js js/painel.js imagens/itens/creditos.svg imagens/itens/chapa.svg imagens/itens/barra.svg "+
- "audio/wav/raspagem.wav imagens/naves/esqueleto.png imagens/cenarios/plataforma.png "+
+const files=new Set(("vendor/peerjs/peerjs.min.js js/conexao.js css/mercado.css css/painel.css js/mercado.js js/atlas.js js/niveis.js js/painel.js imagens/itens/creditos.svg "+
+ "imagens/cenarios/plataforma.png "+
  "audio/wav/tiro-nave.wav audio/wav/tiro-pirata.wav audio/wav/explosao-nave.wav "+
- "js/cargas-perdidas.js imagens/itens/carga-perdida.svg imagens/cenarios/rota-sul-portas.png imagens/cenarios/rota-sul-cargas.png "+
- "js/destrocos.js js/frota.js imagens/naves/garra-r1.png imagens/naves/garra-tita.png imagens/naves/vesta-m1.png imagens/naves/destroco.png imagens/itens/metal.svg "+
- "js/transporte.js imagens/naves/transporte.png imagens/naves/rota-sul-c1.png imagens/cenarios/transporte.png imagens/itens/encomenda.svg "+
+ "imagens/cenarios/rota-sul-portas.png imagens/cenarios/rota-sul-cargas.png "+
+ "js/destrocos.js js/frota.js imagens/naves/garra-r1.png imagens/naves/vesta-m1.png imagens/naves/destroco.png "+
+ "js/transporte.js imagens/naves/transporte.png imagens/naves/rota-sul-c1.png imagens/cenarios/transporte.png "+
  "js/raspagem.js imagens/naves/raspagem.png imagens/cenarios/raspagem.png "+
  "js/empresas.js imagens/naves/sentinela-p1.png js/policia.js imagens/naves/policia.png imagens/cenarios/policia.png "+
  "js/forja.js imagens/naves/forja.png imagens/cenarios/vesta-conves.png imagens/naves/nave-mae-hangares.png "+
  "index.html css/style.css audio/loops.js js/oris.js js/cargas.js js/script.js js/rede.js js/batalha.js js/combate.js imagens/naves/pirata.png imagens/naves/base-pirata.png "+
- "imagens/cenarios/asteroides.png imagens/itens/bomba.png imagens/cenarios/cabine.png imagens/itens/cargas.png imagens/itens/cobre.png imagens/itens/microrrobos.svg imagens/personagens/luma.png imagens/naves/nave-inicial-corrigida.png imagens/naves/nave-mae.png imagens/cenarios/oris.png imagens/personagens/piloto.png imagens/cenarios/universo.png "+
+ "imagens/cenarios/asteroides.png imagens/itens/bomba.png imagens/cenarios/cabine.png imagens/personagens/luma.png imagens/naves/nave-inicial-corrigida.png imagens/naves/nave-mae.png imagens/cenarios/oris-mercado.png imagens/itens/microrrobos.png imagens/itens/mesa-caixas.png imagens/personagens/piloto.png imagens/cenarios/universo.png "+
  "audio/wav/escotilha-hidraulica.wav audio/wav/pouso.wav audio/wav/partida.wav audio/wav/viagem.wav audio/wav/batalha.wav audio/wav/mineracao.wav").split(" "));
 const types={".svg":"image/svg+xml",".js":"application/javascript",".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".wav":"audio/wav"};
 const epoch=20261226,capacity=16;
@@ -39,7 +39,13 @@ const server=http.createServer((req,res)=>{
   stream.pipe(res);
 });
 const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false});
-const players=new Map();
+const players=new Map(),rejoins=new Map();
+function refreshMarket(sender,receipt){
+  for(const [socket,pilot] of players){
+    const stock=battle.stock(pilot.id);
+    if(stock && socket.readyState===1)socket.send(JSON.stringify({stock,receipt:socket===sender?receipt:undefined}));
+  }
+}
 let serial=0,groupSerial=0;
 const invites=new Map();
 function setGroup(p,group){
@@ -82,7 +88,7 @@ setInterval(()=>{
   if(!players.size) return;
   battle.tick(dt);
   const peers=Array.from(players.values());
-  for(const p of peers)p.hp=battle.hp(p.id);
+  for(const p of peers){p.hp=battle.hp(p.id);p.maxHp=battle.maxHp(p.id);p.roll=battle.roll(p.id);p.repairLeft=battle.repairLeft(p.id)}
   for(const [ws,p] of players){
     const fight=battle.snapshot(p.id);
     send(ws,{fight,peers});
@@ -123,13 +129,43 @@ wss.on("connection",ws=>{
       while(occupied.has(pad))pad++;
       player={id:++serial,pad,name,group:0};
       players.set(ws,player);
-      send(ws,{join:player.id,pad,capacity});
+      const saved=rejoins.get(m.resume);
+      if(saved && saved.name===name){
+        ws.saved=saved.values;rejoins.delete(m.resume);
+      }
+      ws.ticket=crypto.randomUUID();
+      send(ws,{join:player.id,pad,capacity,ticket:ws.ticket});
+      return;
+    }
+    if(m?.fit){
+      const ok=battle.fit(player.id,m.fit.index,m.fit.part);
+      ws.send(JSON.stringify({fit:ok,stock:battle.stock(player.id),fight:battle.snapshot(player.id)}));
+      return;
+    }
+    if(Number.isSafeInteger(m?.pull)){
+      battle.pull(player.id,m.pull);
+      return;
+    }
+    if(m?.trade){
+      const receipt=battle.trade(player.id,player.name,m.trade);
+      refreshMarket(ws,receipt);
+      return;
+    }
+    if(m?.claim){
+      const {wreck,index,amount,slot}=m.claim;
+      const taken=battle.claim(player.id,wreck,index,amount);
+      ws.send(JSON.stringify({loot:{wreck,index,slot,taken},stock:typeof taken==="string"?battle.stock(player.id):undefined,fight:battle.snapshot(player.id)}));
+      return;
+    }
+    if(m?.store){
+      battle.store(player.id,m.store.amount,m.store.chest===true,m.store.cost);
+      ws.send(JSON.stringify({stock:battle.stock(player.id)}));
       return;
     }
     if(m?.party)return groupAction(ws,player,m);
     if(m?.repair===true){
       const repairStarted=battle.repair(player.id,m.emergency===true);
-      ws.send(JSON.stringify({repairStarted,fight:battle.snapshot(player.id)}));
+      ws.send(JSON.stringify({repairStarted,fight:battle.snapshot(player.id),stock:battle.stock(player.id)}));
       return;
     }
     const dock=m?.dock;
@@ -142,7 +178,7 @@ wss.on("connection",ws=>{
     }
     if(dock || engine)m=m.controls;
     if(!Array.isArray(m)||![9,10,11,12,13].includes(m.length)||!m.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)) return;
-    if(![0,1].includes(m[4]) || m[3]<0 || m[3]>1 || !Number.isInteger(m[7]) || m[7]<-1 || m[7]>serial+3)return;
+    if(![0,1].includes(m[4]) || m[3]<0 || m[3]>1 || !Number.isInteger(m[7]) || m[7]<-1 || (m[7]>serial+3 && !battle.hasPirate(m[7])))return;
     // As rajadas extras não alteram a reserva. A primeira solicitação tem prioridade.
     if(m.length!==11 && m.length!==13){
       player.engine=m[4]?0:engine;
@@ -153,16 +189,26 @@ wss.on("connection",ws=>{
     }
     player.state=m.slice(0,6);
     player.scraper=m[9]===1 || m[9]===4;
-    player.model=player.scraper?1:m[9]===6?5:m[9]===5?4:[2,3].includes(m[9])?m[9]:0;
-    if(m.length>=9) battle.input(player.id,m);
-    player.repairTime=battle.repairTime(player.id);
+    player.model=player.scraper?1:m[9]===5?4:[2,3].includes(m[9])?m[9]:0;
+    battle.input(player.id,m);
+    if(ws.saved){
+      battle.restore(player.id,ws.saved);
+      ws.send(JSON.stringify({stock:battle.stock(player.id),restored:ws.saved.hold}));
+      ws.saved=null;
+    }
   });
   ws.on("close",()=>{
     clearTimeout(timeout);
     clearInterval(idle);
     if(players.delete(ws)){
       leaveGroup(player);
-      battle.remove(player.id);
+      const values=battle.remove(player.id)||ws.saved;
+      if(values){
+        const ticket=ws.ticket;
+        rejoins.set(ticket,{name:player.name,values});
+        setTimeout(()=>rejoins.delete(ticket),120000).unref();
+        refreshMarket();
+      }
     }
   });
 });

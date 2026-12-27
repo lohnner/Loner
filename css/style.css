@@ -24,7 +24,6 @@ body { margin:0; overflow:hidden; background:#030614; color:white; font:14px Ari
 .pilotMenu button:hover,#partyLeave:hover { filter:brightness(1.35) }
 #partyInvite,#partyLeave { left:50%; transform:translateX(-50%); top:16%; max-width:95vw }
 #partyLeave:not([hidden]) { top:11%; color:#80ffbe; cursor:pointer; font-size:12px; padding:5px 10px }
-#repairPreview { position:absolute; width:auto; height:82%; z-index:2; pointer-events:none }
 .tiers { display:flex; gap:8px }
 .tiers div { flex:1; background:#143348; border:1px solid #265371; border-radius:6px; padding:8px; color:#bacfe2; font-size:12px; text-align:center }
 .tiers b { display:block; margin-top:4px; color:#6df3ff; font-size:15px }
@@ -73,38 +72,10 @@ body { margin:0; overflow:hidden; background:#030614; color:white; font:14px Ari
 @media(max-width:600px),(max-height:460px) {
   #tower:not([hidden]) { bottom:auto; top:calc(4vh + var(--map) + 32px); font-size:12px; padding:6px 10px }
 }
-#mine { width:auto; background:#ff993c; color:#091321; font-weight:bold; padding:0 16px }
-#mine:active { background:#ffbd74 }
 #task { position:fixed; top:calc(4vh + 58px); left:3vw; padding:10px 14px; background:#051121e8; border-left:3px solid #ffe069; border-radius:4px; line-height:1.6 }
 #task b { color:#ffe069 }
-#mine { touch-action:none; margin-top:6px; background:#ffe069 }
-#mine[hidden] { display:none }
-#laser { width:min(94vw,calc((100dvh - 174px)*1.26),940px); border:0; background:transparent; text-align:center }
-.cutPanel { position:relative; border:1px solid #528095; border-radius:14px; background:radial-gradient(ellipse at 50% 42%,#1b4058,#040d1a 72%); overflow:hidden }
-#sample { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; -webkit-touch-callout:none }
-#abort { position:absolute; right:10px; top:10px; width:32px; height:32px; border-radius:50% }
-#abort:disabled { visibility:hidden }
-#feedback:not([hidden]),#cutResult:not([hidden]) { display:grid; place-items:center; padding:8px 12px; background:#061829; border:1px solid #46889e; border-radius:10px; color:#cbfbff; font:bold 15px/1.35 'Segoe UI',sans-serif }
-#feedback:not([hidden]) { margin-top:8px; height:78px }
-#cutResult { position:fixed; top:22%; left:50%; transform:translateX(-50%); pointer-events:none }
 .readings { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; font-size:13px }
 .readings b { color:#80f5ff }
-#laser progress { height:7px; width:78%; border:0; appearance:none }
-#laser progress::-webkit-progress-bar { background:#24364b }
-#laser progress::-webkit-progress-value { background:var(--bar) }
-#laser progress::-moz-progress-bar { background:var(--bar) }
-#laser #timer { position:absolute; top:0; left:0; width:100%; --bar:#75c4ea }
-#timer.urgent { --bar:#ff5744 }
-#gauge { position:relative; height:15px; background:linear-gradient(90deg,#224269,#335775 56%,#fa952f 75%,#c62a26); border-radius:5px; margin:0 11% 12px }
-#zone { position:absolute; height:100%; width:25%; background:#0ebacb; border-inline:2px solid #87ffff }
-#needle { position:absolute; top:-4px; height:23px; width:4px; margin-left:-2px; background:white; box-shadow:0 0 8px white }
-#gauge.ready #zone { background:#1fb98d; box-shadow:0 0 14px #29f8bd77 }
-@media(max-height:480px) and (orientation:landscape) {
-  #laser { width:min(94vw,calc((100dvh - 92px)*1.26 + 210px)) }
-  #laser[open]:has(#feedback:not([hidden])) { display:flex; align-items:center; gap:10px }
-  #feedback:not([hidden]) { flex:0 0 200px; height:auto }
-  .cutPanel { width:min(100%,calc((100dvh - 92px)*1.26)); margin:auto }
-}
 @media(max-width:600px),(max-height:460px) {
   #task { top:auto; bottom:calc(5vh + 86px); font-size:12px }
 }
@@ -121,7 +92,7 @@ dialog::backdrop { background:#010613bd; backdrop-filter:blur(6px) }
 #chart { display:block; width:100%; height:min(68dvh,640px); background:#030b18 }
 .mapInfo { font-size:13px; color:#bed2eb }
 #range { color:#69ecff }
-aside svg { display:block; width:100%; aspect-ratio:1; background:#041123df; border:1px solid #a3d2ff77; border-radius:6px; box-shadow:inset 0 0 20px #3888d622 }
+aside #radar { display:block; width:100%; aspect-ratio:1; background:#041123df; border:1px solid #a3d2ff77; border-radius:6px; box-shadow:inset 0 0 20px #3888d622 }
 aside div { display:flex; justify-content:space-between; margin-top:7px; color:#76f4ff; font:bold clamp(10px,1.5vmin,13px) Arial; text-shadow:0 1px 4px black }
 #distance { color:white; font-variant-numeric:tabular-nums }
 #modes:not([hidden]) { position:fixed; right:3vw; top:calc(4vh + var(--map) + 38px); display:grid; gap:5px }
@@ -129,20 +100,9 @@ aside div { display:flex; justify-content:space-between; margin-top:7px; color:#
 #modes button:nth-child(2) { --accent:#ff8676 }
 #modes button:nth-child(3) { --accent:#ffd268 }
 #modes button[hidden] { display:none }
-#companies { width:min(960px,95vw); padding:clamp(14px,3vw,32px); color:#f5faff; background:linear-gradient(140deg,#132e48,#050e1d 70%); border-color:#446585; font:16px/1.4 "Segoe UI",sans-serif }
-#companies small { color:#8beeff; font-weight:700; letter-spacing:2px }
-#companies h2 { margin:6px 0; font-size:clamp(22px,3vw,32px) }
-#companies p { color:#c3d7e8; margin:0 0 20px }
-#companyList { display:grid; grid-template-columns:repeat(4,1fr); gap:12px }
-#companyList button { display:flex; flex-direction:column; height:auto; width:100%; gap:5px; padding:15px 5px; color:#f5faff; font-size:17px; background:radial-gradient(ellipse at 50% 30%,var(--tint),#081422 70%); border:1px solid #425776 }
-#companyList img { height:clamp(88px,23vh,196px); width:95%; object-fit:contain; margin-bottom:6px; filter:drop-shadow(0 6px 7px #0009) }
-#companyList span { color:#bbcfdf; font-size:13px }
-#companyList strong { color:#ffe4a1; font-size:14px }
-#companyList button:is(:hover,[aria-pressed=true]) { border-color:#ffbf63; box-shadow:inset 0 0 0 1px #ffbf63 }
-#startCareer { margin:18px auto 0; display:block; width:min(100%,340px); background:#ffbc60; color:#111e30; font-weight:bold }
-#startCareer:disabled { opacity:.6 }
-#continueCareer:not([hidden]) { display:block; margin:10px auto 0; color:#8beeff }
-@media(max-width:700px){#companyList {grid-template-columns:1fr 1fr; gap:7px} #companyList img {height:13vh} #companyList button {padding:8px 3px; font-size:15px}}
+#journey { width:min(94vw,450px); padding:24px; font:15px "Segoe UI",sans-serif }
+#journey button { width:100%; margin-top:10px; font-weight:bold }
+#continueCareer { background:#ffbd66; color:#0c1928 }
 #modes button b { width:21px; line-height:21px; border-radius:4px; background:#ffffff16 }
 #modes button:hover,#modes button[aria-pressed=true] { color:var(--accent); border-color:var(--accent) }
 #modes button[aria-pressed=true] b { background:var(--accent); color:#071324 }
@@ -245,14 +205,11 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
   #speech { font-size:14px; line-height:1.35 }
   #nick { height:34px }
 }
-#scan { margin-top:6px; background:#162436; border-color:#ffda64; color:#ffe88a; padding:0 12px; width:100%; font-weight:bold }
-#scan[hidden] { display:none }
-#scan:disabled { opacity:.75 }
 
 /* Convés dos Oris */
 .aboard :is(aside,footer,#task,#tower,#modes,body>canvas) { display:none!important }
 #deck:not([hidden]) { position:fixed; inset:0; background:radial-gradient(ellipse,#193449,#020814); display:grid; place-items:center }
-#hall { position:relative; width:min(100vw,150dvh); aspect-ratio:3/2; background:url(../imagens/cenarios/oris.png) center/cover; cursor:crosshair }
+#hall { position:relative; width:min(100vw,150dvh); aspect-ratio:3/2; background:url(../imagens/cenarios/oris-mercado.png) center/cover; cursor:crosshair }
 #walker { position:absolute; height:10%; aspect-ratio:1; transform:translate(-50%,-100%) scaleX(var(--face,1)); pointer-events:none }
 #walker:before { content:""; position:absolute; inset:82% 13% -5%; border-radius:50%; background:#09152588; box-shadow:0 0 8px #00f6ff; border:2px solid #71feff }
 #walker img { position:relative; height:100%; filter:drop-shadow(0 2px 2px #031328) }
@@ -262,7 +219,7 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 .site,#walkHint { position:absolute; transform:translate(-50%,-50%); width:max-content; height:auto; white-space:nowrap }
 .site { top:30%; color:#ffdd97 }
 .site.near,.site:hover { background:#ffb554; color:#121827; border-color:white }
-#shop { left:19.5% }
+#shop { left:18% }
 #diner { left:82% }
 #hangar { left:50%; top:83% }
 #walkHint { left:50%; top:95%; max-width:98%; white-space:pre-wrap; text-align:center; pointer-events:none }
@@ -270,8 +227,6 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #vitals b { grid-row:span 2; color:#ffd481 }
 #vitals div { background:#35445c; height:6px; width:72px; border-radius:5px; overflow:hidden }
 #vitals i { display:block; height:100%; background:#6ce5be }
-#vitals.hungry span { color:#ff9268 }
-#vitals.hungry #satietyFill { background:#ff9268 }
 .aboard header { top:10px; right:12px; left:12px; pointer-events:none }
 .aboard header button { pointer-events:auto; background:#071527ee }
 .aboard h1 { visibility:hidden }
@@ -292,15 +247,12 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
   #walkHint { top:auto; bottom:1vh; transform:translateX(-50%) }
 }
 
-/* Suprimentos e abastecimento */
-#pump { left:77%; top:86%; padding:6px 10px }
-#pump img { position:absolute; width:auto; height:clamp(32px,12vh,120px); bottom:99%; filter:drop-shadow(2px 4px 4px #02132eaa) }
+/* Suprimentos */
 #fuel { color:#84efff; font-style:normal }
 #vitals #fuelFill { background:#84efff }
 #fuel.low + div #fuelFill { background:#ff995e }
 #fuel.low { color:#ff995e }
-#salvage:not([hidden]) { position:fixed; left:50%; top:68%; transform:translate(-50%,-50%); width:max-content; padding:0 18px; background:#082335ee; border-color:#74eee0; font-weight:bold; color:#9affee }
-#salvage[hidden],#eatSoup[hidden],.looting .profile { display:none }
+.looting .profile { display:none }
 #cargo.looting { width:min(94vw,930px) }
 .looting .cargoBody { grid-template-columns:39% 61% }
 #cachePanel { background:#04112288; padding:24px; border-right:1px solid #335777 }
@@ -309,10 +261,8 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #cacheSlots button { width:100%; height:auto; padding:0 0 5px; place-items:end center; background:radial-gradient(#254359,#0a1c30); border-color:#5697b0; font-size:12px; cursor:grab }
 #cacheSlots button:hover,#slots.receiving div:not(.loaded) { border-color:#79fff3; color:white; background:#17394a }
 #cacheSlots button:disabled { opacity:.6; cursor:default }
-#cacheSlots img,.soup { position:absolute; width:60%; left:20%; top:8%; pointer-events:none }
-.soup { background:url(../imagens/itens/cargas.png) 100% 100%/300% 200%; aspect-ratio:1 }
+#cacheSlots img { position:absolute; width:60%; left:20%; top:8%; pointer-events:none }
 #lootHint { margin:12px 0 0; font-size:13px; color:#aad1dd }
-#eatSoup { width:auto; padding:0 14px; height:34px; margin-bottom:12px; background:#104852; border-color:#4cbdb4 }
 .storage .readings:last-child { gap:10px; flex-wrap:wrap }
 @media(max-width:760px) {
   #cachePanel { padding:12px 18px }
@@ -320,7 +270,6 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
   #cacheSlots button,#slots div { font-size:10px }
   #vitals:not([hidden]) { gap:6px }
   .aboard #vitals { top:64px }
-  #pump { left:80%; font-size:10px; padding:4px }
 }
 
 /* Cabine do Piloto */
@@ -331,11 +280,13 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #freightReceipt { position:absolute; top:16%; left:50%; transform:translateX(-50%); background:#270b18f2; color:#fff5dc; border:1px solid #ffbd90; border-radius:10px; padding:10px 18px; text-align:center; font-weight:bold; pointer-events:none }
 #hall.inFreight { background-image:url(../imagens/cenarios/rota-sul-portas.png) }
 #hall.inFreight.sorting { background-image:url(../imagens/cenarios/rota-sul-cargas.png) }
-#hall:not(.inFreight) :is(#toSorting,#cargoDoor),
+#hall:not(.inFreight) #toSorting,
+#hall:not(.inFreight,.inOris) #cargoDoor,
+#hall.inCabin #cargoDoor,
 #hall:not(.sorting) :is(#cargoClerk,#fromSorting),
 #hall.sorting :is(#toSorting,#dispatch,#freighters,#freightParts,#hangar),
 #hall.crossing .site { display:none }
-#toSorting { left:91%; top:71% }
+
 #fromSorting { left:9%; top:74% }
 #hall.inFreight :is(#toSorting,#fromSorting) { max-width:17%; font-size:clamp(9px,1.3vw,14px); padding:5px 8px }
 #cargoClerk { left:50%; top:32% }
@@ -359,16 +310,12 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #hall.doorOpen #cargoDoor i { transform:translateX(-102%) }
 #hall.doorOpen #cargoDoor i+i { transform:translateX(102%) scaleX(-1) }
 #counter .lootButton { height:auto; min-height:42px; padding:10px; white-space:normal }
-#smallCargo { margin:0 0 14px }
-#smallCargo > div+div { display:flex; gap:8px; margin-top:7px }
-#smallCargo span { flex:1; padding:10px 4px 10px 38px; background:#111f30 url(../imagens/itens/carga-perdida.svg) 5px center/28px no-repeat; border:1px dashed #647e95; border-radius:6px; font-size:13px; opacity:.62 }
-#smallCargo .filled { color:#bffaff; background-color:#15344a; border:1px solid #60dafa; opacity:1 }
 #hall.inFreight .site { background:#390d1bf5; border-color:#fb9e9a; color:#fff1d6; max-width:31%; white-space:normal }
 #hall.inFreight .site:is(:hover,.near) { color:white; background:#aa2242; border-color:#fff }
 #hall.inScrap { background-image:url(../imagens/cenarios/raspagem.png) }
 #hall.inPolice { background-image:url(../imagens/cenarios/policia.png) }
 #hall.inForge { background-image:url(../imagens/cenarios/vesta-conves.png) }
-#hall:is(.inForge,.inPolice,.inScrap,.inFreight) :is(#shop,#diner,#pump,#cabin),
+#hall:is(.inForge,.inPolice,.inScrap,.inFreight) :is(#shop,#diner,#cabin),
 #hall:not(.inForge,.inPolice,.inScrap,.inFreight) #dispatch,
 #hall:not(.inFreight) :is(#freighters,#freightParts),
 #hall:not(.inScrap) :is(#scrapShips,#scrapUpgrades),
@@ -387,11 +334,21 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
   #hall.inScrap .site { max-width:31%; white-space:normal }
 }
 #hall.inCabin { background-image:url(../imagens/cenarios/cabine.png) }
-#hall.inCabin :is(#shop,#diner,#hangar,#pump,#cabin),
-#hall:not(.inCabin) :is(#chest,#fridge,#exitCabin) { display:none }
-#cabin { top:86%; left:21% }
+#hall.inCabin :is(#shop,#diner,#hangar,#cabin),
+#hall:not(.inCabin) :is(#chest,#exitCabin) { display:none }
+#hall.inOris #cargoDoor {
+  left:88.35%; top:45%; width:8.45%; height:15.4%;
+  clip-path:polygon(19% 0,81% 0,100% 17%,100% 80%,90% 90%,90% 100%,10% 100%,10% 90%,0 80%,0 17%);
+}
+#hall #cabin { left:92.55%; top:37.4% }
+#hall.inCabin.crossing { overflow:hidden }
+#hall.inFreight #toSorting { left:93.45%; top:38.1% }
+#hall #cabin,#hall.inFreight #toSorting {
+  max-width:12.7%; white-space:normal;
+  padding:4px 5px; font-size:clamp(9px,1.2cqw,14px); line-height:1.1;
+}
+
 #chest { top:32%; left:28% }
-#fridge { top:32%; left:91% }
 #exitCabin { left:50%; top:87% }
 #cargo.storing .cargoBody { grid-template-columns:48% 52% }
 .storing #cacheSlots { grid-template-columns:repeat(5,minmax(0,1fr)) }
@@ -400,9 +357,8 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #slots .loaded > * { pointer-events:none }
 #slots div.dropTarget { outline:2px solid #79fff3; outline-offset:-2px }
 .storing #slots .loaded:hover,#cacheSlots.receiving div { border-color:#79fff3; background:#17394a }
-.storing #slots img,.storing #cacheSlots img,.storing .soup { pointer-events:none; width:55%; left:22.5% }
+.storing #slots img,.storing #cacheSlots img { pointer-events:none; width:55%; left:22.5% }
 @media(max-width:650px) {
-  #fridge { left:88% }
   #cabin { font-size:10px; padding:4px }
   .storing #slots small { display:none }
 }
@@ -417,12 +373,9 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 @media(max-width:980px) { #battleHud:not([hidden]) { bottom:25vh;font-size:11px } }
 @media(max-width:760px) { .keys { gap:6px; font-size:0 } }
 @media(max-width:540px) { .keys { display:grid; grid-template-columns:repeat(2,auto) } }
-#supplies { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px }
-#supplies button { width:auto; padding:0 10px; height:34px; margin:0; font-weight:bold }
-#repairHull { color:#97ffec; border-color:#46c7ba; background:#093e43 }
-#repairHull:disabled { opacity:.55; cursor:default }
-#hullReadout { color:#bde4ed; font-size:12px }
-#slots .loaded:has(img[src="imagens/itens/microrrobos.svg"]),#cacheSlots button:has(img[src="imagens/itens/microrrobos.svg"]) { background:radial-gradient(#15515c,#0d202e); border-color:#45d7ca; font-size:clamp(8px,1vw,11px) }
+#slots .loaded, #cacheSlots button { background:radial-gradient(ellipse at 50% 35%,#66502b,#111e30 78%); border-color:#be9145 }
+#slots .stackCount,#cacheSlots .stackCount { top:auto; bottom:3px; right:3px }
+#slots img,#cacheSlots img { top:12%; width:66%; left:17% }
 #battleHud:not([hidden]) { max-width:94vw; white-space:normal; text-align:center }
 
 /* Habilidades de voo */
@@ -440,10 +393,14 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 }
 #skills i::after { content:""; position:absolute; inset:41%; border:1px solid #263d55; transform:rotate(45deg) }
 #skills #autoAttack { color:#ffba79; background:radial-gradient(#d34425,#601a23 75%); border-color:#ef7958 }
+#skills #rollSkill { color:#bfffff; background:radial-gradient(#138698,#092951 80%); border-color:#48cce7 }
+#skills #rollSkill.rolling { box-shadow:0 0 10px #54faff,inset 0 0 8px #52ffea }
+#skills #rollSkill.rolling b { background:none; font-size:0 }
+#skills #pullSkill { background:radial-gradient(#14688a,#072036); border-color:#52d7fc }
+#skills #pullSkill:not(:disabled) { box-shadow:inset 0 0 12px #43dfff88,0 0 6px #2fe9ff }
 #skills #burstSkill { color:#e0fcff; background:radial-gradient(#14aadd,#143078 75%); border-color:#5adbff }
 #skills #burstSkill svg { filter:drop-shadow(0 0 3px #60edff) }
 #skills #burstSkill[hidden],#skills #burstSkill:not([hidden])+i { display:none }
-#skills #healSkill { background:radial-gradient(#1d947b,#083236 75%); border-color:#65d9b0 }
 #skills svg,#skills img { width:76%; height:76%; pointer-events:none }
 #skills img { margin-top:4% }
 #skills span,#skills small { z-index:1;
@@ -456,7 +413,6 @@ h1 small { font: bold 0.62em Arial; color:#ffa54f; letter-spacing:1px; margin-le
 #skills button:disabled { cursor:default }
 #skills button:disabled:not(.working) img { opacity:.57 }
 #skills button:not(:disabled):hover,#skills #autoAttack.locked { border-color:#ffdb78; box-shadow:0 0 10px #ff9f4288 }
-#skills #healSkill.working { box-shadow:0 0 10px #51f9ca80 }
 #battleHud:not([hidden]) { bottom:calc(5vh + clamp(44px,4.5vw,60px) + 22px); padding:5px 10px; font-size:12px }
 body:has(#tower:not([hidden])) #battleHud { display:none }
 @media(min-width:761px) and (min-height:561px){
@@ -490,27 +446,11 @@ body:has(#tower:not([hidden])) #battleHud { display:none }
 .stackCount { position:absolute; top:3px; right:3px; background:#061523ed; padding:2px 4px; color:#ffdf94; font:700 11px 'Segoe UI',sans-serif; border-radius:4px; pointer-events:none }
 #wreckAction:not([hidden]) { position:fixed; top:65%; left:50%; transform:translateX(-50%); background:#0a1c1aef; width:max-content; max-width:94vw; padding:0 18px; border:1px solid #ffcf69; color:#ffe6a2; font-weight:700; z-index:2 }
 #wreckAction[hidden],#rentShip[hidden],body.aboard #wreckAction:not([hidden]) { display:none }
-#dealer,#strip { color:#edf9ec; background:#0a1717; border:1px solid #587b71; box-shadow:0 20px 80px #000b; font-family:'Segoe UI',sans-serif }
+#dealer { color:#edf9ec; background:#0a1717; border:1px solid #587b71; box-shadow:0 20px 80px #000b; font-family:'Segoe UI',sans-serif }
 .salvageHead { display:flex; align-items:center; gap:14px; background:#102825; padding:9px 16px; border-bottom:1px solid #33504b }
 .salvageHead b { color:#a7edc0; letter-spacing:2px; font-size:12px; margin-right:auto }
 .salvageHead span { font-weight:700; color:#ffcd62 }
 .salvageHead button { width:32px; height:32px; font-size:21px }
-#strip { width:min(94vw,max(260px,100dvh - 198px),760px) }
-#stripStage { position:relative; overflow:hidden; background:linear-gradient(#9affd108 1px,transparent 1px),linear-gradient(90deg,#9affd108 1px,transparent 1px),radial-gradient(#1a3938,#020a10); background-size:6% 6%,6% 6%,100% 100% }
-#frameHull { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-#strip::backdrop { backdrop-filter:none; background:#010613dc }
-#stripCanvas { position:relative; display:block; width:100%; height:auto; cursor:crosshair; touch-action:none }
-#stripFx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-.stripAim { position:absolute; top:0; left:0; pointer-events:none; will-change:transform }
-#stripHeat { accent-color:#6fefdc }
-#strip.hot #stripHeat { accent-color:#ff7844 }
-#strip.locked :is(.stripFoot label,.stripFoot span) { color:#ff936e }
-.stripFoot label { font-weight:600; color:#a1e7df; font-variant-numeric:tabular-nums }
-.stripFoot output { font:inherit; color:inherit }
-.stripFoot { display:grid; grid-template-columns:112px 1fr; gap:6px 16px; align-items:center; padding:12px 18px; border-top:1px solid #33504b }
-.stripFoot strong { color:#ffda77 }
-.stripFoot progress { width:100%; accent-color:#ffcb55; height:10px }
-.stripFoot span { grid-column:1/-1; color:#b4ccc6; font-size:13px }
 #dealer { width:min(95vw,920px) }
 .catalog { display:grid; grid-template-columns:150px 1fr 280px }
 .models { display:flex; flex-direction:column; gap:12px; padding:16px 12px; background:#071111 }
@@ -534,4 +474,33 @@ body:has(#tower:not([hidden])) #battleHud { display:none }
  .specs { grid-column:1/-1; padding:14px }
  .specs dl { grid-template-columns:1fr auto 1fr auto; margin:8px 0; gap:5px 10px }
  .shipStage img { max-height:25vh }
+}
+
+dialog[aria-labelledby="mapTitle"] { width:98vw; max-width:98vw; max-height:98dvh }
+#mapPanels { display:grid; grid-template-columns:minmax(0,1fr) 26%; height:min(calc(98dvh - 94px),63vw); border-block:1px solid #274157 }
+#atlas { width:100%; height:100%; cursor:grab; touch-action:none; background:#030b18; min-height:0 }
+#atlas:active { cursor:grabbing }
+#atlasTools { display:flex; gap:5px; margin-left:auto; margin-right:14px }
+#atlasTools button { width:auto; min-width:32px; height:32px; padding:0 9px; font:bold 13px "Segoe UI"; color:#a9ebff }
+#atlasTools button:hover { background:#23506e }
+#atlasTools button:disabled { opacity:.4 }
+#atlasTools #fitAtlas { min-width:100px }
+#regionPanel { display:grid; grid-template-rows:auto auto minmax(0,1fr); min-height:0; border-left:1px solid #274157 }
+#regionStats { background:linear-gradient(130deg,#142c42,#081628); padding:15px; display:grid; gap:4px; border-left:3px solid var(--tint) }
+#regionStats strong { color:var(--tint); font:bold 20px "Segoe UI" }
+#regionStats small,#regionPanel h3 { text-transform:uppercase; color:#9fb9ce; letter-spacing:1.5px; font:bold 11px "Segoe UI" }
+#regionPanel h3 { padding:10px 15px; margin:0 }
+#regionStats span { font:14px "Segoe UI"; color:#e7f5ff }
+#regionPanel #chart { height:100%; min-height:0 }
+#currentRegion { padding:3px 7px; font:bold 12px "Segoe UI"; text-align:center; color:#94e5ff }
+@media(max-width:800px){
+  #mapPanels { grid-template-columns:100%; height:auto }
+  #atlas { height:73vw }
+  #regionPanel { grid-template-columns:42% 58%; grid-template-rows:220px }
+  #regionPanel h3,.mapInfo span+span { display:none }
+  #mapTitle { display:none }
+  #atlasTools { margin:auto }
+  #atlasTools button { font-size:11px; min-width:26px; padding:0 5px }
+  #regionStats { align-content:center; padding:8px }
+  #regionStats strong { font-size:16px }
 }

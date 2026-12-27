@@ -1,7 +1,7 @@
 "use strict";
 const levels=(()=>{
   // Mesmos índices das empresas em empresas.js. A conta soma todas as profissões.
-  const names=["Nível","Raspagem","Mineração","Transporte","Patrulha"];
+  const names=["Nível","Garra","Vesta","Transporte","Patrulha"];
   const colors=["#ffcc72","#83e2a4","#ffa778","#fb91a3","#72d7ff"];
   const panel=document.querySelector("#levels"),notice=document.querySelector("#xpNotice");
   const rows=names.map((name,id)=>{
@@ -31,11 +31,12 @@ const levels=(()=>{
     });
     document.querySelector("#xpRows").replaceChildren(...rows.map(row=>row.cloneNode(true)));
   }
-  function load(){
+  function load(reset=false){
     key=testMode?null:"loner.niveis.v1."+nickname.trim().toLowerCase().normalize("NFC");
     let saved;
-    if(key)try{saved=JSON.parse(pilotStore.getItem(key))}catch{}
+    if(key && !reset)try{saved=JSON.parse(pilotStore.getItem(key))}catch{}
     totals=names.map((_,i)=>Number.isSafeInteger(saved?.[i]) && saved[i]>0?saved[i]:0);
+    if(key && reset)try{pilotStore.setItem(key,JSON.stringify(totals))}catch{}
     render();
   }
   function gain(id,amount){

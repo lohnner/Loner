@@ -62,3 +62,84 @@
   .exchange { grid-template-columns:1fr 25px 1fr }
   #dealer .merchant { width:36px }
 }
+
+#crateTable { display:none }
+#hall.inCabin #crateTable { display:block; position:absolute; top:55%; left:50%; width:18%; transform:translate(-50%,-50%); filter:drop-shadow(0 6px 4px #10182888); pointer-events:none }
+#hall.inCabin #crateTable { z-index:1 }
+#hall.inCabin #walker { z-index:3 }
+#hall #walkHint,#tableTimer { position:absolute; left:50%; bottom:auto; top:69%; transform:translate(-50%,-50%); z-index:4; pointer-events:none }
+#tableTimer { top:44%; border:1px solid #60d8ec; border-radius:6px; background:#031523ed; color:#adffff; font:700 clamp(12px,1.6cqw,20px) Consolas,monospace; padding:4px 10px; box-shadow:0 2px 9px #001423aa }
+#hall:not(.inCabin) :is(#walkHint,#tableTimer) { display:none }
+#hall.crateReady #tableTimer { color:#81ffc0; border-color:#58da95 }
+/* Oficina da Loner */
+#cargo.fitting { width:min(96vw,1050px); max-height:94dvh; overflow:auto }
+.fitting .profile,.fitting #levels { display:none }
+.fitting .cargoBody { grid-template-columns:44% 56% }
+#modules { padding:18px; border-right:1px solid #35556b; background:linear-gradient(145deg,#112e45,#061322) }
+.moduleHead,.socket { display:flex; gap:12px; align-items:center }
+.moduleHead { margin-bottom:14px }
+.moduleHead img { width:56px; height:56px; object-fit:contain }
+.moduleHead h3 { font:700 20px system-ui; margin:0; color:white }
+.moduleHead small,.socket small { font:700 10px system-ui; color:#75deff; letter-spacing:1px; text-transform:uppercase }
+.moduleHead strong { margin-left:auto; color:#6ef4bf; font-size:14px }
+#sockets { display:grid; gap:7px }
+.socket { padding:7px 12px 7px 7px; border:1px solid #355b74; border-radius:9px; background:linear-gradient(110deg,#173b53,#0b1d30); cursor:grab }
+.socket.accept { border-color:#62ffc9; background:#104844 }
+.socket strong { display:block; font:700 15px system-ui; color:#f6fbff }
+.socket p,#moduleHint { margin:1px 0; font:12px/1.35 system-ui; color:#b7d0e6 }
+.socket b { margin-left:auto; font:700 11px system-ui; color:#ffc976; white-space:nowrap }
+.socket.vacant { border-style:dashed; cursor:default; background:#061421 }
+.socket.vacant small { display:none }
+.socket.vacant b { color:#92aabe }
+.socket>span { width:54px; height:54px; flex:none; border-radius:6px; background-color:#04101c99 }
+.socket.vacant>span { display:grid; place-items:center; color:#7295b6; font:24px system-ui }
+.socket.vacant>span::before { content:"+" }
+.socket[data-socket="4"]>span::before { content:""; width:25px; height:30px; background:#47708a; clip-path:polygon(50% 0,100% 15%,93% 68%,50% 100%,7% 68%,0 15%) }
+.moduleIcon { display:block; background-image:url(../imagens/itens/pecas-e90.png); background-size:200% 200%; pointer-events:none }
+.pulseE { background-position:100% 0 }
+.burstE { background-position:0 100% }
+.driveE { background-position:100% 100% }
+#moduleHint { margin-top:12px; min-height:33px }
+#slots .spare,#quickSlots .spare,#cacheSlots .spare { background:radial-gradient(#215477,#081929); border-color:#5092b8; position:relative }
+.spare .moduleIcon { position:absolute; inset:8% }
+.spare b { color:#ffd183; z-index:1 }
+@media(max-width:760px){
+  .fitting .cargoBody { display:block }
+  #modules { padding:10px }
+  .socket>span { width:40px; height:40px }
+  .socket { padding:4px 8px; gap:8px }
+}
+#tableLoad { display:none; pointer-events:none; position:absolute; z-index:2; width:6%; top:54%; left:50%; transform:translate(-50%,-50%) }
+#hall.inCabin:is(.unsealing,.crateReady) #tableLoad { display:block }
+#tableLoad img { width:100%; display:block; filter:drop-shadow(0 0 6px #42dfff) }
+.unsealing #tableLoad::after { content:""; position:absolute; inset:10% -10% auto; height:2px; background:white; box-shadow:0 0 5px 2px cyan,0 5px 12px cyan; animation:scanLoad 1.3s ease-in-out infinite alternate }
+@keyframes scanLoad { to { top:90% } }
+.crateReady #tableLoad img { filter:drop-shadow(0 0 8px #5dffa5) }
+#hall.inCabin #crateTable { pointer-events:auto; cursor:pointer }
+#serviceActions img[src$="conteiner.png"] { width:32px; vertical-align:middle; margin-right:10px }
+#hall.inCabin #chest,#hall.inCabin #exitCabin { z-index:3 }
+#counter [hidden] { display:none }
+#counter .kitCard { padding:12px; border-radius:9px; background:radial-gradient(circle at 12% 50%,#15405b,#071622 70%); display:flex; align-items:center; gap:15px; border:1px solid #355269 }
+#counter .kitCard img { width:26%; aspect-ratio:1; object-fit:contain }
+#counter .kitCard h3,#exchangeDesk h3 { margin:0 0 5px; font-size:17px }
+#counter .kitCard b { display:block; color:#84ebd5; margin-top:6px }
+#counter .kitCard span,#offers,#listKit label { color:#cadae5; font-size:14px }
+#listKit,#offers>div,#withdrawForm div { display:flex; gap:9px; align-items:center; justify-content:space-between; margin:10px 0 }
+#listKit input,#withdrawValue { width:94px; background:#061323; color:#fff; border:1px solid #55758e; border-radius:4px; padding:9px; font-weight:bold }
+#counter #listKit button,#counter #offers button { margin:0; width:auto; padding:0 12px; flex:none }
+#counter #buyKit { background:#64e3c8; color:#031b21 }
+#offers { max-height:22vh; overflow:auto }
+#offers>div { margin:3px 0; background:#1b2e3e; padding:6px 10px; border-radius:4px; overflow-wrap:anywhere }
+#offers button { height:34px }
+#withdraw { padding:24px; width:min(400px,92vw); background:linear-gradient(130deg,#132d44,#07111d); color:white; border:1px solid #466984; border-radius:10px }
+#withdraw h2 { margin:0 0 12px; color:#ffd784 }
+#withdraw label,#withdraw small { display:block; margin-top:15px }
+#withdraw small { color:#ffbd97 }
+#withdraw button { width:48% }
+#withdrawConfirm { background:#ffbd5b; color:#0c1726; font-weight:bold }
+#withdraw button:disabled { opacity:.5 }
+.aboard #meters #accountBalance { cursor:pointer; pointer-events:auto }
+.aboard #meters #accountBalance:before { content:"Conta · Sacar"; color:#88edec }
+
+#slots div.repairKit,#bridge #quickSlots button.repairKit { background:radial-gradient(#16756f,#0a2034); border-color:#42dfbd }
+#slots .repairKit img { width:80%; left:10%; top:7%; object-fit:contain }

@@ -1,12 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
- <defs>
-  <linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fffbc0"/><stop offset=".45" stop-color="#ffbe35"/><stop offset=".65" stop-color="#c57519"/><stop offset="1" stop-color="#fff59b"/></linearGradient>
-  <linearGradient id="core" x2=".3" y2="1"><stop stop-color="#274968"/><stop offset="1" stop-color="#071a2b"/></linearGradient>
- </defs>
- <path fill="#71431b" stroke="#392510" stroke-width="3" d="M8 50 24 23 63 12 105 28 112 68 91 102 46 111 12 88Z"/>
- <path fill="url(#gold)" stroke="#ffed99" stroke-width="3" d="M9 44 32 15 74 9 107 33 111 69 87 98 48 104 14 82Z"/>
- <circle cx="60" cy="56" r="39" fill="url(#core)" stroke="#9b5712" stroke-width="4"/>
- <circle cx="60" cy="56" r="34" fill="none" stroke="#fdb633" stroke-width="2" stroke-dasharray="10 4"/>
- <path fill="url(#gold)" d="M81 37 75 47 55 47 47 56 54 66 80 66 73 76 48 76 34 56 49 37Z"/>
- <path fill="#62f6ff" d="m57 56 6-6 6 6-6 6Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+ <linearGradient id="rim" x2=".25" y2="1"><stop stop-color="#fff9cf"/><stop offset=".28" stop-color="#fdca59"/><stop offset=".6" stop-color="#a55711"/><stop offset=".82" stop-color="#fff59e"/><stop offset="1" stop-color="#db841f"/></linearGradient>
+ <linearGradient id="face" x2=".9" y2=".6"><stop stop-color="#a65e18"/><stop offset=".35" stop-color="#ffdf75"/><stop offset=".55" stop-color="#fff3b1"/><stop offset="1" stop-color="#d88512"/></linearGradient>
+ <path id="chip" d="M-23-49H28L37-40V39L26 50H-26L-37 39V-35Z"/>
+</defs>
+<g transform="translate(63 60) rotate(28)" stroke-linejoin="round">
+ <use href="#chip" transform="translate(5 7)" fill="#864414" stroke="#412710" stroke-width="4"/>
+ <path stroke="#ffcc5a" stroke-width="2" d="M37-24l5 6m-5 2 5 6m-5 2 5 6M-10 50l5 6m6-6 5 6m6-6 5 6"/>
+ <use href="#chip" fill="url(#rim)" stroke="#352108" stroke-width="3"/>
+ <path d="M-20-42H24L30-36V34L22 42H-22L-30 34V-32Z" fill="url(#face)" stroke="#8f5017" stroke-width="2"/>
+ <path d="M-30-17H30V17H-30Z" fill="#192631" stroke="#603418" stroke-width="2"/>
+ <path d="M17-12H-7L-19 0-7 12H17L12 5H-4L-9 0-4-5H12Z" fill="url(#rim)"/>
+ <path d="M2-2H20V2H2Z" fill="#73f9ff"/>
+ <path d="M-18-34h24m-24 6h15m-13 54v9m5-9v9m9-9v9m4-9v9m8-9v9" stroke="#914912" stroke-width="3"/>
+ <rect x="12" y="-37" width="11" height="11" rx="2" fill="#14263e"/><path d="M15-31h5" stroke="#65faff" stroke-width="4"/>
+</g></svg>

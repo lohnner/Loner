@@ -1,443 +1,445 @@
-const salvage = (() => {
-  const el = id=>document.getElementById(id);
-  const prompt = el("salvage"), panel = el("cachePanel"), slots = el("slots");
-  const atlas = new Image();
-  atlas.src = "imagens/itens/cargas.png";
-  const names = ["Industrial","Criogênico","Tático","Quântico","Resgate"];
-  const hour = 3600000;
-  let expires = Date.now()+hour, current = null, soups = 0;
-  const kit="Microrrobôs";
-  const ingot="Barra de cobre";
-  const plate="Chapa de metal";
-  const parcel="Encomenda";
-  let robots=2,repairing=false;
-  const stackable=item=>item==="Cobre" || item==="Metal";
-  const typeOf=entry=>entry?.kind || entry;
-  const amount=entry=>entry?.qty || 1;
-  const stacks=n=>Math.ceil(n/200);
-  const used = ()=>stacks(copper)+stacks(metal)+soups+robots+bars+plates+Number(freight.loaded());
-  function room(item) {
-    const free=capacity-used();
-    if (!stackable(item)) return free;
-    const n=item==="Metal"?metal:copper;
-    return (free+stacks(n))*200-n;
-  }
-  function addKit(){
-    if(used()>=capacity) return false;
-    robots++;
-    return true;
-  }
-  const roll = max=>1+Math.floor(squad.random()*max);
-  function spawn(previous=[]) {
-    const sector = 2*Math.PI/names.length;
-    const rotation = previous.length ? previous[0].bearing + sector*(1+squad.random()*3) : squad.random()*2*Math.PI;
-    return names.map((name,type)=>{
-      // 12 a 16 UA da base, com margem para voltar usando um tanque.
-      const bearing = rotation + sector*(type + (squad.random()-0.5)*0.4);
-      const radius = (12+4*squad.random())*unitsPerAU;
-      const cx = home.x + radius*Math.cos(bearing);
-      const cy = home.y + radius*Math.sin(bearing);
-      const kind = roll(3);
-      const items = [...Array(kind===2 ? 0 : roll(6)).fill("Cobre"),
-                     ...Array(kind===1 ? 0 : roll(3)).fill("Sopa")];
-      if(type===4 || roll(3)===1){
-        if(items.length===9) items.pop();
-        items.push(kit);
-      }
-      return {x:cx,y:cy,bearing,type,name,items};
-    });
-  }
-  let boxes = [];
-  function init() { boxes = spawn(); }
-  function checkHour() {
-    const now = Date.now();
-    if (now<expires) return;
-    expires += hour*(1+Math.floor((now-expires)/hour));
-    boxes = spawn(boxes);
-    if (current?.storage || current?.wreck) return;
-    if (current && cargo.open) cargo.close();
-    current = null;
-    prompt.hidden = true;
-    redraw = true;
-  }
-  function icon(g,type,cx,cy,size) {
-    if (!atlas.naturalWidth) return;
-    g.drawImage(atlas,type%3*512,Math.floor(type/3)*512,512,512,cx-size/2,cy-size/2,size,size);
-  }
-  function nearby() {
-    return flight==="free" && boxes.find(b=>Math.hypot(b.x-x,b.y-y)<=270);
-  }
-  function openNearby() {
-    checkHour();
-    const box = nearby();
-    if (!box || paused || cargo.open) return false;
-    toggleCargo(box);
-    return true;
-  }
-  prompt.onclick = openNearby;
-  function draw(scale) {
-    const close = nearby();
-    prompt.hidden = !close;
-    if (close) {
-      const text = "F · Contêiner "+close.name+(close.items.length ? "" : " · Vazio");
-      if (prompt.textContent!==text) prompt.textContent = text;
-    }
-    ctx.save();
-    for (const box of boxes) {
-      const cx=(box.x-x)*scale,cy=(box.y-y)*scale;
-      if (Math.abs(cx)>width/2+90 || Math.abs(cy)>height/2+90) continue;
-      ctx.globalAlpha = box.items.length ? 1 : 0.5;
-      icon(ctx,box.type,cx,cy,116*scale);
-    }
-    ctx.restore();
-  }
-
-  const layout = [];
-  const grid = el("cacheSlots");
-  const foods = new Set(["Sopa"]);
-  let saved = true;
-  function storage(key,name,size,foodOnly) {
-    if (testMode) key+=testePiratas?".testePiratas":"."+testMode;
-    if (squad.online) key+="."+nickname.toLowerCase().normalize("NFC");
-    key+=career.scope();
-    const items = Array(size).fill(null);
-    try {
-      const data = JSON.parse(pilotStore.getItem(key));
-      if (Array.isArray(data)) items.forEach((_,i)=>{
-        if (foods.has(data[i]) || (!foodOnly && ["Cobre",kit,ingot,plate].includes(data[i]))) items[i]=data[i];
-        const entry=data[i];
-        if(!foodOnly && stackable(entry?.kind) && Number.isInteger(entry.qty) && entry.qty>0 && entry.qty<=200) items[i]=entry;
-      });
-    } catch { saved=false; }
-    return {storage:key,name,items,foodOnly};
-  }
-  let chest,fridge;
-  function saveStorage() {
-    try {
-      pilotStore.setItem(current.storage,JSON.stringify(current.items));
-      saved=true;
-    } catch { saved=false; }
-  }
-  function inventory(box) {
-    chest ??= storage("loner.chest.v1","Baú",25,false);
-    fridge ??= storage("loner.fridge.v1","Geladeira",10,true);
-    current = box==="chest" ? chest : box==="fridge" ? fridge : boxes.includes(box) || box?.wreck ? box : null;
-    el("cargo").classList.toggle("storing",!!current?.storage);
-    el("cargo").classList.toggle("looting",!!current);
-    panel.hidden = !current;
-    syncLayout();
-    render();
-  }
-  function syncLayout() {
-    if(layout.length>capacity)layout.length=capacity;
-    const left = {Cobre:copper,Metal:metal,Sopa:soups,[kit]:robots,[ingot]:bars,[plate]:plates,[parcel]:Number(freight.loaded())};
-    function take(kind){
-      if(!left[kind]) return null;
-      if(stackable(kind)){
-        const qty=Math.min(200,left[kind]);
-        left[kind]-=qty;
-        return {kind,qty};
-      }
-      left[kind]--;
-      return kind;
-    }
-    for (let i=0;i<capacity;i++) {
-      const kind=typeOf(layout[i]);
-      if(stackable(kind)) continue;
-      layout[i]=take(kind);
-    }
-    // Preserva a posição de cada pilha, inclusive após uma troca manual.
-    for(const kind of ["Cobre","Metal"]){
-      const indices=layout.map((e,i)=>typeOf(e)===kind?i:-1).filter(i=>i>=0);
-      if(indices.length===stacks(left[kind]) && indices.reduce((n,i)=>n+amount(layout[i]),0)===left[kind]) {
-        left[kind]=0;
-      } else for(const i of indices) layout[i]=take(kind);
-    }
-    for (const item of Object.keys(left)) {
-      while(left[item]>0 && layout.includes(null)) layout[layout.indexOf(null)] = take(item);
-    }
-  }
-  function itemIcon(item) {
-    if(item==="CR" || item==="Tanque" || item==="Carga"){
-      const img=new Image();
-      img.src=item==="CR"?"imagens/itens/creditos.svg":item==="Carga"?"imagens/itens/carga-perdida.svg":"imagens/itens/bomba.png";
-      img.alt="";
-      return img;
-    }
-    if (item==="Metal" || item===plate) {
-      const img=new Image();
-      img.src=item===plate?"imagens/itens/chapa.svg":"imagens/itens/metal.svg";
-      img.alt=""; img.draggable=false;
-      return img;
-    }
-    if (item==="Cobre" || item===kit || item===ingot || item===parcel) {
-      const img = new Image();
-      img.src=item===parcel?"imagens/itens/encomenda.svg":item===ingot?"imagens/itens/barra.svg":item===kit?"imagens/itens/microrrobos.svg":"imagens/itens/cobre.png";
-      img.alt="";
-      img.draggable=false;
-      return img;
-    }
-    const bowl = document.createElement("i");
-    bowl.className="soup";
-    return bowl;
-  }
-  function transfer(fromShip,index,slot) {
-    checkHour();
-    if (repairing || !cargo.open || !current || (fromShip && !current.storage)) return;
-    const source=fromShip ? layout : current.items;
-    const dest=fromShip ? current.items : layout;
-    const entry=source[index], item=typeOf(entry);
-    if (!item) return;
-    if (item===parcel) {
-      el("lootHint").textContent="A encomenda deve permanecer no porão até a entrega.";
-      return;
-    }
-    if (fromShip && current.foodOnly && !foods.has(item)) {
-      el("lootHint").textContent="A geladeira aceita somente alimentos.";
-      return;
-    }
-    if (stackable(item)) {
-      let left=amount(entry);
-      for (let i=0;i<dest.length && left;i++) {
-        if(typeOf(dest[i])!==item) continue;
-        const n=Math.min(left,200-amount(dest[i]));
-        dest[i]={kind:item,qty:amount(dest[i])+n};
-        left-=n;
-      }
-      if(left){
-        const pos=slot!=null && dest[slot]===null ? slot : dest.indexOf(null);
-        if(pos>=0){ dest[pos]={kind:item,qty:left};left=0; }
-      }
-      const moved=amount(entry)-left;
-      if(!moved){el("lootHint").textContent="Sem espaço disponível.";return}
-      if(left) source[index]={kind:item,qty:left};
-      else if(current.storage) source[index]=null;
-      else source.splice(index,1);
-      const delta=fromShip?-moved:moved;
-      if(item==="Cobre") copper+=delta;
-      else metal+=delta;
-      afterTransfer();
-      return;
-    }
-    if (slot==null || dest[slot]!==null) slot=dest.indexOf(null);
-    if (slot<0) {
-      el("lootHint").textContent=fromShip ? "Sem espaço para guardar." : "Porão cheio.";
-      return;
-    }
-    if (current.storage) source[index]=null;
-    else source.splice(index,1);
-    dest[slot]=item;
-    const change=fromShip ? -1 : 1;
-    if(item===ingot) bars+=change;
-    else if(item===plate) plates+=change;
-    else if(item===kit) robots+=change;
-    else soups+=change;
-    afterTransfer();
-  }
-  function afterTransfer(){
-    if (current.storage) saveStorage();
-    if (current.wreck && !current.items.length) current.looted=true;
-    if (mission==="active") updateObjective();
-    redraw=true;
-    render();
-  }
-  let drag=null;
-  function clearDrag() {
-    drag=null;
-    slots.classList.remove("receiving");
-    grid.classList.remove("receiving");
-    slots.querySelector(".dropTarget")?.classList.remove("dropTarget");
-  }
-  function draggable(cell,fromShip,index) {
-    cell.draggable=true;
-    cell.ondragstart=e=>{
-      e.dataTransfer.setData(fromShip ? "application/x-ship" : "application/x-cache",String(index));
-      e.dataTransfer.effectAllowed="move";
-      drag={fromShip,index};
-      if (!fromShip) slots.classList.add("receiving");
-      else if (current?.storage) grid.classList.add("receiving");
-    };
-    cell.ondragend=clearDrag;
-    if (!fromShip || current?.storage) cell.onclick=()=>transfer(fromShip,index);
-  }
-  function repair(){
-    if(repairing || combat.repairTime()!=null || !robots || !combat.hp() || combat.hp()>=fleet.maxHp()) return;
-    repairing=true;
-    combat.repair(false,started=>{
-      repairing=false;
-      if(started){
-        robots--;
-        const i=layout.indexOf(kit);
-        if(i>=0) layout[i]=null;
-      }
-      if(cargo.open) render();
-    });
-  }
-  el("repairHull").onclick=repair;
-  function updateRepair(){
-    const elapsed=combat.repairTime(),hp=combat.hp();
-    const busy=elapsed!=null;
-    const button=el("repairHull"),readout=el("hullReadout");
-    const disabled=!robots || hp>=fleet.maxHp() || busy || repairing;
-    if(button.disabled!==disabled) button.disabled=disabled;
-    const text="Casco "+hp+"/"+fleet.maxHp()+" · "+(busy?"Reparo "+Math.floor(elapsed)+"/8 s":hp===fleet.maxHp()?"Casco intacto":!robots?"Compre na Forja":"+1 por segundo por 8 s");
-    if(readout.textContent!==text) readout.textContent=text;
-  }
-  function appendItem(cell,entry){
-    const kind=typeOf(entry);
-    cell.append(itemIcon(kind),kind);
-    if(stackable(kind)){
-      const badge=document.createElement("b");
-      badge.className="stackCount";
-      badge.textContent="×"+amount(entry);
-      cell.append(badge);
-      cell.title=kind+" · "+amount(entry)+" / 200";
-    }
-  }
-  function render() {
-    clearDrag();
-    slots.replaceChildren();
-    layout.forEach((item,index)=>{
-      const cell = document.createElement("div");
-      cell.dataset.slot=index;
-      const number=document.createElement("small");
-      number.textContent=String(index+1).padStart(2,"0");
-      cell.append(number);
-      if (item) {
-        cell.className="loaded";
-        appendItem(cell,item);
-        draggable(cell,true,index);
-      }
-      slots.append(cell);
-    });
-    el("count").textContent=used()+" / "+capacity+" espaços";
-    el("cargoFill").style.width=used()/capacity*100+"%";
-    el("balance").textContent=station.stats()+" · "+(career.active()?career.label():mission==="complete" ? "Trabalho concluído" : "Cobre para a Forja · "+Math.min(copper,jobTarget)+" / "+jobTarget);
-    el("eatSoup").hidden=!soups;
-    el("eatSoup").textContent="Tomar sopa × "+soups;
-    el("repairHull").textContent="R · Microrrobôs × "+robots;
-    updateRepair();
-    if (!current) return;
-    const storing=!!current.storage;
-    const size=storing ? current.items.length : 9;
-    const count=current.items.filter(Boolean).length;
-    el("cacheName").textContent=current.wreck ? "Destroços · Pirata Nv. 1" : storing ? current.name : "Contêiner "+current.name;
-    el("remaining").textContent=count+" / "+size;
-    el("lootHint").textContent=storing
-      ? (!saved ? "Armazenamento local indisponível. Os itens duram só nesta sessão." :
-         (current.foodOnly ? "Somente alimentos. " : "")+"Clique ou arraste para guardar e retirar.")
-      : !count ? (current.wreck ? "Saque concluído. Pressione I para fechar." : "Contêiner vazio") :
-        current.items.some(e=>room(typeOf(e))>0) ? "Arraste para o porão ou clique para recolher." : "Porão cheio";
-    grid.replaceChildren();
-    for (let i=0;i<size;i++) {
-      const item=current.items[i];
-      const cell=document.createElement(item ? "button" : "div");
-      cell.dataset.slot=i;
-      if (item) {
-        appendItem(cell,item);
-        cell.disabled=room(typeOf(item))<=0;
-        if (!cell.disabled) draggable(cell,false,i);
-      }
-      grid.append(cell);
-    }
-  }
-  function receive(receiver) {
-    function accepts() {
-      return drag && cargo.open && (receiver===slots || (drag.fromShip && current?.storage));
-    }
-    receiver.ondragover=e=>{
-      if (!accepts()) return;
-      const dest=e.target.closest("[data-slot]");
-      if (receiver===slots && drag.fromShip) {
-        if (!dest) return;
-        dest.classList.add("dropTarget");
-      }
-      e.preventDefault();
-    };
-    receiver.ondragleave=e=>e.target.closest("[data-slot]")?.classList.remove("dropTarget");
-    receiver.ondrop=e=>{
-      e.preventDefault();
-      if (!accepts()) return;
-      const {fromShip,index}=drag;
-      clearDrag();
-      const dest=e.target.closest("[data-slot]");
-      const slot=dest ? Number(dest.dataset.slot) : null;
-      if (receiver===slots && fromShip) {
-        if (slot===null || slot===index) return;
-        [layout[index],layout[slot]]=[layout[slot],layout[index]];
-        render();
-      } else transfer(fromShip,index,slot);
-    };
-  }
-  receive(slots);
-  receive(grid);
-  el("eatSoup").onclick=()=>{
-    if (!soups) return;
-    if (!station.eatSoup()) {
-      el("eatSoup").textContent="Saciedade cheia";
-      return;
-    }
-    soups--;
-    layout[layout.indexOf("Sopa")]=null;
-    render();
+"use strict";
+const salvage=(()=>{
+  const el=id=>document.getElementById(id);
+  const shipSlots=[],stack=100,kit="repair",crate="crate";
+  const specs={
+    hullE:["Bastião E28","Casco","28 PV"],
+    pulseE:["Pulso L6","Laser automático","2–6 de dano a cada 3 s"],
+    burstE:["Tríade L3","Laser de rajada","E · 3 tiros de 1–2 · Recarga 20 s"],
+    driveE:["Íon B100","Booster","Shift · +100 por 3 s · Recarga 10 s"]
   };
-  el("cargo").addEventListener("close",()=>{
-    if (!el("cargo").open) current=null;
-    clearDrag();
-  });
-  function receiveLoot(items){
-    const qty=kind=>items.find(i=>i.kind===kind)?.qty||0;
-    const raw=qty("Cobre"),scrap=qty("Metal");
-    const needed=stacks(copper+raw)-stacks(copper)+stacks(metal+scrap)-stacks(metal)
-      +qty("Sopa")+qty(kit)+qty(ingot)+qty(plate);
-    if(used()+needed>capacity)return false;
-    copper+=raw;metal+=scrap;soups+=qty("Sopa");robots+=qty(kit);bars+=qty(ingot);plates+=qty(plate);
-    if(mission==="active")updateObjective();
+  const isPart=n=>Object.hasOwn(specs,n);
+  const item=n=>n===kit || n===crate || isPart(n);
+  let parts=Object.keys(specs),spares=[],swap=null;
+  const equipped=id=>fleet.id()!==0 || parts.includes(id);
+  const loadout=()=>({parts:parts.slice(),spares:spares.slice()});
+  const gearKey=()=>"loner.modules."+nickname.toLowerCase()+career.scope();
+  function saveParts(){
+    if(!squad.online && !testMode)try{pilotStore.setItem(gearKey(),JSON.stringify({parts,spares}))}catch{}
+  }
+  function restoreParts(){
+    if(squad.online || testMode)return;
+    try{
+      const data=JSON.parse(pilotStore.getItem(gearKey()));
+      if(data?.parts.length===4 && data.parts.every((p,i)=>!p || fitsSocket(i,p)) && data.spares.every(isPart)){
+        parts=data.parts;spares=data.spares;
+      }
+    }catch{}
+  }
+  function syncParts(data){
+    if(!swap && parts.join()===data.parts.join() && spares.join()===data.spares.join())return;
+    if(swap && parts[swap.index]!==data.parts[swap.index])shipSlots[swap.slot]=parts[swap.index]||0;
+    swap=null;
+    parts=data.parts.slice();spares=data.spares.slice();
+    saveParts();refresh();
+  }
+  function fitFailed(){
+    swap=null;
+    el("moduleHint").textContent="Troca indisponível. Confira o espaço livre e a integridade do casco.";
+  }
+  function exchange(index,slot){
+    if(swap || fleet.id()!==0 || !cargo.classList.contains("fitting"))return;
+    const part=shipSlots[slot]||null;
+    if(part===parts[index])return;
+    if(index===4 || (part && (!isPart(part) || !fitsSocket(index,part)))){
+      el("moduleHint").textContent="Peça incompatível com este encaixe.";
+      return;
+    }
+    if(!part && !parts[index])return;
+    swap={index,slot};
+    combat.fit(index,part);
+  }
+  function icon(id){
+    const img=document.createElement("span");
+    img.className="moduleIcon "+id;
+    return img;
+  }
+  function renderModules(){
+    const panel=el("modules"),loner=fleet.id()===0;
+    panel.querySelector("h3").textContent=fleet.name();
+    panel.querySelector("img").src=ship.src;
+    panel.querySelector("strong").textContent=combat.hp()+" / "+fleet.maxHp()+" PV";
+    el("moduleHint").textContent=loner?"Arraste entre o porão e os encaixes. Os dois lasers são intercambiáveis.":"Esta nave ainda não aceita troca de peças.";
+    const list=el("sockets");
+    list.replaceChildren();
+    if(!loner)return;
+    ["Casco","Laser 1","Laser 2","Booster","Escudo"].forEach((label,index)=>{
+      const id=parts[index],spec=specs[id],row=document.createElement("div");
+      row.className="socket"+(id?"":" vacant");
+      row.dataset.socket=index;
+      row.innerHTML="<span></span><div><small></small><strong></strong><p></p></div><b></b>";
+      row.querySelector("small").textContent=spec?spec[1]:label;
+      row.querySelector("strong").textContent=spec?spec[0]:label;
+      row.querySelector("p").textContent=spec?spec[2]:index===4?"Reservado para escudo recarregável":"Encaixe vazio";
+      row.lastChild.textContent=id?"Tier E":"Vazio";
+      if(id){
+        row.firstChild.replaceWith(icon(id));
+        row.draggable=true;
+        row.ondragstart=e=>{drag={socket:index};e.dataTransfer.setData("text/plain",spec[0])};
+        row.ondragend=()=>{drag=null};
+      }
+      row.ondragover=e=>{
+        if(drag?.items!==shipSlots)return;
+        e.preventDefault();
+        row.classList.toggle("accept",fitsSocket(index,shipSlots[drag.i]));
+      };
+      row.ondragleave=()=>row.classList.remove("accept");
+      row.ondrop=e=>{
+        e.preventDefault();row.classList.remove("accept");
+        if(drag?.items===shipSlots)exchange(index,drag.i);
+      };
+      list.append(row);
+    });
+  }
+  let selectedKit=-1;
+  let current=null,chest=null,drag=null,lastQuick="";
+  const total=items=>items.reduce((sum,n)=>item(n)?sum:sum+n,0);
+  const credits=()=>total(shipSlots);
+  const kitSlots=()=>Math.ceil(market.kits()/10);
+  const used=()=>shipSlots.filter(n=>n>0).length+kitSlots()+market.crates()+spares.length;
+  const kitRoom=()=>Math.max(0,(capacity-used()+kitSlots())*10-market.kits());
+  const room=()=>Math.max(0,(capacity-kitSlots()-market.crates()-spares.length)*stack-credits());
+  function emptyCredits(){
+    for(let i=0;i<shipSlots.length;i++)if(!item(shipSlots[i]))shipSlots[i]=0;
+  }
+  const menu=el("sendCredits"),useMenu=el("useKit");
+  let bankKey="",balance=0,pending=null;
+  function account(){
+    const key="loner.account."+nickname.toLowerCase().normalize("NFC")+career.scope();
+    if(key!==bankKey){
+      bankKey=key;balance=0;
+      try{
+        const saved=Number(pilotStore.getItem(key));
+        if(Number.isSafeInteger(saved) && saved>=0)balance=saved;
+      }catch{}
+    }
+    return balance;
+  }
+  function saveAccount(value){
+    if(!Number.isSafeInteger(value) || value<0)return false;
+    try{pilotStore.setItem(bankKey,String(value))}
+    catch{bridgeUI.log("Não foi possível salvar a conta.");return false}
+    balance=value;
     return true;
   }
-  let lastQuick="",moving=null;
-  function quickInventory(){
-    if(cargo.open || moving!==null)return;
-    const signature=[capacity,copper,metal,soups,robots,bars,plates,freight.loaded()].join("/");
-    if(lastQuick===signature)return;
-    lastQuick=signature;
-    syncLayout();
-    const grid=el("quickSlots");
-    grid.replaceChildren();
-    layout.forEach((entry,index)=>{
-      const cell=document.createElement("button");
-      const kind=typeOf(entry);
-      cell.title=kind?kind+" · "+amount(entry):"Espaço "+(index+1);
-      cell.setAttribute("aria-label",cell.title);
-      cell.onclick=()=>toggleCargo();
-      if(kind){
-        cell.append(itemIcon(kind));
-        if(stackable(kind)){
-          const n=document.createElement("b");
-          n.textContent=amount(entry);
-          cell.append(n);
-        }
-        cell.draggable=true;
-        cell.ondragstart=e=>{moving=index;e.dataTransfer.setData("text/plain",kind)};
-        cell.ondragend=()=>{moving=null};
+  function report(amount,chest=false,cost=null){
+    if(squad.online && (amount||cost)){
+      squad.burst(combat.input(performance.now()));
+      squad.burst({store:{amount,chest,cost}});
+    }
+  }
+  function refresh(){
+    drag=null;lastQuick="";
+    if(cargo.open)render();
+    station.refresh();
+    quickInventory();
+  }
+  function showMenu(button,e){
+    button.hidePopover();
+    (cargo.open?cargo:document.body).append(button);
+    button.showPopover();
+    button.style.left=Math.max(4,Math.min(e.clientX,innerWidth-button.offsetWidth-8))+"px";
+    button.style.top=Math.max(4,Math.min(e.clientY,innerHeight-button.offsetHeight-8))+"px";
+  }
+  function offerRepair(e,index){
+    e.preventDefault();
+    const reason=combat.repairBlock();
+    useMenu.disabled=!!reason;
+    useMenu.querySelector("small").textContent=reason || "Reparar 9 a 16 PV em 8 s";
+    useMenu.onclick=()=>{
+      useMenu.hidePopover();
+      if(shipSlots[index]!==kit || combat.repairBlock())return;
+      selectedKit=index;
+      if(cargo.open)cargo.close();
+      combat.activateRepair();
+    };
+    showMenu(useMenu,e);
+  }
+  function offer(e,index){
+    e.preventDefault();
+    if(!station.inside() || flight!=="docked" || !shipSlots[index])return;
+    const n=shipSlots[index];
+    menu.querySelector("small").textContent=n+" CR · Pilha inteira";
+    menu.onclick=()=>{
+      menu.hidePopover();
+      if(!station.inside() || flight!=="docked" || shipSlots[index]!==n)return;
+      if(!saveAccount(account()+n))return;
+      shipSlots[index]=0;
+      report(n);
+      refresh();
+    };
+    showMenu(menu,e);
+  }
+  const withdrawal=el("withdraw"),value=el("withdrawValue");
+  el("accountBalance").onclick=()=>{
+    if(!station.inside() || flight!=="docked" || station.busy() || paused)return;
+    const amount=Math.min(account(),room());
+    el("withdrawInfo").textContent="Conta · "+account()+" CR   /   Espaço livre · "+room()+" CR";
+    value.max=amount;value.value=amount||"";
+    el("withdrawConfirm").disabled=!amount;
+    value.disabled=!amount;
+    keys.clear();withdrawal.showModal();
+    if(amount)value.select();
+  };
+  el("accountBalance").onkeydown=e=>{
+    if(e.key==="Enter" || e.key===" "){e.preventDefault();el("accountBalance").click()}
+  };
+  el("withdrawCancel").onclick=()=>withdrawal.close();
+  el("withdrawForm").onsubmit=e=>{
+    e.preventDefault();
+    const n=value.valueAsNumber;
+    if(!station.inside() || flight!=="docked" || !Number.isSafeInteger(n) || n<1 || n>room() || n>account())return;
+    if(!saveAccount(balance-n))return;
+    resize();deposit(shipSlots,n);
+    report(-n);
+    withdrawal.close();refresh();
+  };
+  function loseHold(){
+    const hadItems=shipSlots.some(Boolean) || market.kits();
+    market.setKits(0);
+    market.setCrates(0);
+    spares=[];swap=null;
+    if(fleet.id()===0)parts=factoryParts.slice();
+    saveParts();
+    shipSlots.fill(0);
+    selectedKit=-1;
+    pending=null;
+    if(cargo.open)cargo.close();
+    refresh();
+    if(hadItems)bridgeUI.log("Os itens do porão ficaram nos destroços da sua nave.",2);
+  }
+  function collected({wreck,index,slot,taken}){
+    if(!pending || pending.id!==wreck)return;
+    pending=null;
+    if(!taken || item(taken))return;
+    resize();
+    if(Number.isInteger(slot) && !item(shipSlots[slot]) && shipSlots[slot]+taken<=stack)shipSlots[slot]+=taken;
+    else deposit(shipSlots,taken);
+    refresh();
+  }
+  function resize(){
+    if(shipSlots.length>capacity){
+      const occupied=shipSlots.filter(Boolean);
+      shipSlots.splice(0,shipSlots.length,...occupied);
+    }
+    while(shipSlots.length<capacity)shipSlots.push(0);
+    // Preserva as posições escolhidas ao sincronizar compras, anúncios e consumo.
+    const missing=kitSlots();
+    if(shipSlots[selectedKit]===kit && shipSlots.filter(n=>n===kit).length>missing){
+      shipSlots[selectedKit]=0;
+      selectedKit=-1;
+    }
+    const needed={[kit]:missing,[crate]:market.crates()};
+    for(const part of spares)needed[part]=(needed[part]||0)+1;
+    for(let i=0;i<shipSlots.length;i++){
+      const type=shipSlots[i];
+      if(!item(type))continue;
+      if(needed[type]>0)needed[type]--;
+      else shipSlots[i]=0;
+    }
+    for(const type of Object.keys(needed)){
+      for(let i=0;i<capacity && needed[type]>0;i++){
+        if(!shipSlots[i]){shipSlots[i]=type;needed[type]--}
       }
-      cell.ondragover=e=>{if(moving!==null)e.preventDefault()};
+    }
+  }
+  function deposit(items,n){
+    for(const partial of [true,false]){
+      for(let i=0;i<items.length && n;i++){
+        if(item(items[i]) || !!items[i]!==partial)continue;
+        const take=Math.min(n,stack-items[i]);
+        items[i]+=take;n-=take;
+      }
+    }
+    return n;
+  }
+  const key=()=>"loner.creditChest."+nickname.toLowerCase()+career.scope();
+  function getChest(){
+    if(!chest){
+      let saved;
+      try{saved=JSON.parse(pilotStore.getItem(key()))}catch{}
+      chest={storage:true,items:Array.from({length:25},(_,i)=>{
+        const n=saved?.[i];
+        return Number.isInteger(n)&&n>0&&n<=stack?n:0;
+      })};
+    }
+    return chest;
+  }
+  function saveChest(){
+    try{pilotStore.setItem(key(),JSON.stringify(chest.items))}catch{}
+  }
+  function reward(n){
+    resize();
+    if(!Number.isSafeInteger(n) || n< -credits())return false;
+    if(n>0){
+      const overflow=Math.max(0,n-room());
+      if(overflow && overflow>2500-total(getChest().items))return false;
+      const extra=deposit(shipSlots,n);
+      if(extra){
+        deposit(chest.items,extra);saveChest();
+        bridgeUI.log(extra+" CR enviados ao baú da cabine.");
+      }
+    }else{
+      for(let i=shipSlots.length-1;i>=0 && n<0;i--){
+        if(item(shipSlots[i]))continue;
+        const spend=Math.min(shipSlots[i],-n);
+        shipSlots[i]-=spend;n+=spend;
+      }
+    }
+    if(cargo.open)render();
+    return true;
+  }
+  function transfer(from,i,to,j){
+    if(!from[i] || !to || (to!==shipSlots && !current?.storage))return;
+    const loot=current && !current.storage && from===current.items && to===shipSlots;
+    const stacking=loot && from[i]===kit && to[j]===kit;
+    if(from!==to && !stacking && (item(to[j]) || (item(from[i]) && !loot)))return;
+    if(loot && from[i]===crate && fleet.id()===0 && market.crates()){
+      el("lootHint").textContent="A Loner E90 comporta apenas 1 contêiner.";
+      return;
+    }
+    if(loot && from[i]===kit && (!kitRoom() || (to[j] && !stacking)))return;
+    if(loot && (from[i]===crate || isPart(from[i])) && (used()>=capacity || to[j]))return;
+    if(squad.online && loot){
+      const amount=item(from[i])?1:Math.min(from[i],j==null?room():stack-to[j]);
+      if(pending || !amount)return;
+      pending=current;
+      squad.burst({claim:{wreck:current.id,index:i,amount,slot:j}});
+      return;
+    }
+    if(loot && item(from[i])){
+      const type=from[i];
+      from[i]=0;
+      if(j!=null && (type!==kit || market.kits()%10===0))to[j]=type;
+      if(isPart(type)){spares.push(type);saveParts()}
+      else if(type===crate)market.setCrates(market.crates()+1);
+      else market.setKits(market.kits()+1);
+      refresh();
+      return;
+    }
+    const before=credits();
+    if(from===to){
+      if(i===j)return;
+      if(from===shipSlots){
+        const partial=partialSlot();
+        selectedKit=i===partial?j:j===partial?i:partial;
+      }
+      [to[j],from[i]]=[from[i],to[j]];
+    }else if(j==null){
+      from[i]=deposit(to,from[i]);
+    }else{
+      const take=Math.min(from[i],stack-to[j]);
+      from[i]-=take;to[j]+=take;
+    }
+    if(current?.storage){
+      saveChest();
+      report(before-credits(),true);
+    }
+    refresh();
+  }
+  function partialSlot(){
+    return shipSlots[selectedKit]===kit?selectedKit:shipSlots.lastIndexOf(kit);
+  }
+  function fill(grid,items,quick=false){
+    const partial=partialSlot();
+    grid.replaceChildren();
+    items.forEach((n,i)=>{
+      const own=items===shipSlots;
+      const cell=document.createElement(quick||(!own&&n)?"button":"div");
+      cell.dataset.slot=i;
+      cell.title=isPart(n)?specs[n].join(" · ")+" · Tier E":n===crate?"Carga lacrada · Abra na mesa da cabine":n===kit?"Kit de microrrobôs · Botão direito para usar":n?"Créditos · "+n+" / "+stack:"Espaço "+(i+1);
+      cell.setAttribute("aria-label",cell.title);
+      if(own && !quick){
+        const index=document.createElement("small");
+        index.textContent=String(i+1).padStart(2,"0");
+        cell.append(index);
+      }
+      if(n){
+        const img=new Image(),badge=document.createElement("b");
+        img.src=n===crate?"imagens/itens/conteiner.png":n===kit?"imagens/itens/microrrobos.png":"imagens/itens/creditos.svg";img.alt=n===crate?"Carga lacrada":n===kit?"Microrrobôs":"Créditos";img.draggable=false;
+        const quantity=n===kit?(own?(i===partial?market.kits()%10||10:10):1):n;
+        badge.textContent=n===crate?"":quick?quantity:"×"+quantity;
+        if(!quick)badge.className="stackCount";
+        cell.className=n===kit?"loaded repairKit":"loaded";
+        if(isPart(n)){
+          cell.className="loaded spare";
+          badge.textContent="E";
+          cell.append(icon(n),badge);
+        }else cell.append(img,badge);
+        if(own && n===kit)cell.oncontextmenu=e=>offerRepair(e,i);
+        else if(own && !item(n))cell.oncontextmenu=e=>offer(e,i);
+        cell.draggable=true;
+        cell.ondragstart=e=>{
+          drag={items,i};
+          e.dataTransfer.setData("text/plain",isPart(n)?specs[n][0]:n===crate?"Carga":n===kit?"Kit":"CR");
+        };
+        cell.ondragend=()=>{drag=null};
+        if(!quick && !(own && n===kit))cell.onclick=()=>transfer(items,i,own?current?.items:shipSlots);
+      }
+      if(quick)cell.onclick=()=>toggleCargo();
+      cell.ondragover=e=>{if(drag)e.preventDefault()};
       cell.ondrop=e=>{
-        if(moving===null)return;
+        if(!drag)return;
         e.preventDefault();
-        [layout[index],layout[moving]]=[layout[moving],layout[index]];
-        moving=null;
-        lastQuick="";
-        quickInventory();
+        if(drag.socket!=null){
+          if(own)exchange(drag.socket,i);
+          return;
+        }
+        transfer(drag.items,drag.i,items,i);
       };
       grid.append(cell);
     });
   }
-  el("cargo").addEventListener("close",()=>{lastQuick=""});
-  function expireLoot(w){
-    if(current!==w)return;
-    current=null;
-    if(el("cargo").open)el("cargo").close();
+  function inventory(box){
+    const fitting=box==="modules";
+    cargo.classList.toggle("fitting",fitting);
+    el("modules").hidden=!fitting;
+    el("closeKey").textContent=(fitting?"N":"I")+" · Fechar";
+    cargo.querySelector("h2").textContent=fitting?"Melhorias da nave":"Inventário";
+    current=box==="chest"?getChest():box?.items?box:null;
+    cargo.classList.toggle("storing",!!current?.storage);
+    cargo.classList.toggle("looting",!!current);
+    el("cachePanel").hidden=!current;
+    render();
   }
-  return {expireLoot,init,used,room,itemIcon,inventory,quickInventory,openNearby,draw,checkHour,addKit,repair,updateRepair,receiveLoot,kits:()=>robots};
+  function render(){
+    resize();
+    if(!el("modules").hidden)renderModules();
+    el("damageMin").textContent=equipped("pulseE")?"2":"—";
+    el("damageMax").textContent=equipped("pulseE")?"6":"—";
+    fill(el("slots"),shipSlots);
+    el("count").textContent=used()+" / "+capacity+" espaços";
+    el("cargoFill").style.width=used()/capacity*100+"%";
+    el("balance").textContent=station.inside()?"Botão direito nos créditos para depositar":"Se a nave explodir, você perde toda a carga.";
+    if(!current)return;
+    fill(el("cacheSlots"),current.items);
+    const amount=total(current.items);
+    el("cacheName").textContent=current.storage?"Baú":current.player?"Destroços de jogador":"Destroços piratas";
+    const kits=current.items.filter(n=>n===kit).length;
+    const crates=current.items.filter(n=>n===crate).length;
+    const pieces=current.items.filter(isPart).length;
+    el("remaining").textContent=amount+" CR"+(pieces?" · "+pieces+" peça(s)":"")+(crates?" · "+crates+(crates===1?" carga":" cargas"):"")+(kits?" · "+kits+(kits===1?" kit":" kits"):"");
+    el("lootHint").textContent=current.storage?"Clique ou arraste para transferir créditos.":
+      !amount && !kits && !crates && !pieces?"Saque concluído.":(amount && room()) || (kits && kitRoom()) || used()<capacity?"Clique ou arraste para o porão.":"Porão cheio.";
+  }
+  function quickInventory(){
+    if(cargo.open || drag)return;
+    resize();
+    const key=shipSlots.join(",")+"|"+market.kits();
+    if(key===lastQuick)return;
+    lastQuick=key;
+    fill(el("quickSlots"),shipSlots,true);
+  }
+  el("cargo").addEventListener("close",()=>{menu.hidePopover();useMenu.hidePopover();if(!cargo.open)current=drag=null;lastQuick=""});
+  function expireLoot(w){
+    if(current===w && cargo.open)cargo.close();
+  }
+  function restoreHold(n){
+    if(credits()===n)return;
+    resize();emptyCredits();deposit(shipSlots,n);refresh();
+  }
+  function syncAccount(value){
+    if(value!==account() && saveAccount(value))station.refresh();
+  }
+  return {equipped,loadout,restoreParts,syncParts,fitFailed,refresh,account,syncAccount,restoreHold,loseHold,collected,cancelClaim:()=>{pending=null},updateLoot:w=>{if(current===w && cargo.open)render()},inventory,used,room,kitRoom,credits,reward,quickInventory,expireLoot};
 })();
