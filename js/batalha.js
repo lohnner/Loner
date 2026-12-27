@@ -48,7 +48,7 @@ function createBattle() {
     p.hull=p.hulls[p.hullId]??={hp:maxHp,maxHp,hit:-Infinity,repairTime:null};
     const dt=(stamp-p.stamp)/1000;
     if(dt>0){
-      const limit=p.hullId===3?520:440;
+      const limit=p.hullId===6?1440:p.hullId===3?620:540;
       p.vx=clamp((x-p.x)/dt,-limit,limit);
       p.vy=clamp((y-p.y)/dt,-limit,limit);
     }

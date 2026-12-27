@@ -171,6 +171,7 @@ output { font: bold 34px/1.4 Consolas,monospace; color:white; letter-spacing:0 }
 .keys,.keys span { display:flex; align-items:center; gap:7px }
 .keys { gap:22px }
 .flightHelp { display:flex; gap:14px; align-items:center }
+#flightKeys .boostKey { width:48px }
 #flightKeys[hidden] { display:none }
 #toggleKeys { width:42px; height:31px; font:bold 14px Arial; background-color:#091325cc }
 #toggleKeys:hover,#toggleKeys[aria-expanded="true"] { color:#8ff4ff; border-color:#8ff4ff }

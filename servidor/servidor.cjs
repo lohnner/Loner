@@ -133,17 +133,19 @@ wss.on("connection",ws=>{
       return;
     }
     const dock=m?.dock;
+    const engine=m?.engine===2?2:m?.engine===1?1:0;
     if(dock){
       if(!Array.isArray(dock)||dock.length!==4||!dock.every(Number.isFinite))return;
       const [site,index,opened,time]=dock;
       if(!Number.isInteger(site)||site<0||site>4||!Number.isInteger(index)||index<0||
          index>=(site===0?6:2)||opened<0||opened>1||time< -1||time>10)return;
-      m=m.controls;
     }
+    if(dock || engine)m=m.controls;
     if(!Array.isArray(m)||![9,10,11,12,13].includes(m.length)||!m.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)) return;
     if(![0,1].includes(m[4]) || m[3]<0 || m[3]>1 || !Number.isInteger(m[7]) || m[7]<-1 || m[7]>serial+3)return;
     // As rajadas extras não alteram a reserva. A primeira solicitação tem prioridade.
     if(m.length!==11 && m.length!==13){
+      player.engine=m[4]?0:engine;
       if(dock && !m[4] && [...players.values()].some(p=>p!==player && p.dock?.[0]===dock[0] && p.dock[1]===dock[1])){
         send(ws,{occupied:dock.slice(0,2)});
         player.dock=null;

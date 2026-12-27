@@ -86,7 +86,7 @@ const squad = (() => {
       peer.jitter=Math.max(peer.jitter*Math.exp(-dt/5000),Math.min(180,late));
     }
     peer.arrival=now;
-    samples.push({x,y,a,l,t,dock:peer.dock});
+    samples.push({x,y,a,l,t,dock:peer.dock,engine:peer.engine||0});
     if(samples.length>24)samples.shift();
   }
   const shortAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -115,6 +115,7 @@ const squad = (() => {
     view.y+=(p.y+(q.y-p.y)*u-view.y)*blend;
     view.a+=shortAngle(a-view.a)*blend;
     view.l=p.l+(q.l-p.l)*Math.min(1,u);
+    view.engine=u>=1?q.engine:p.engine;
     view.dock=u>=1?q.dock:p.dock;
     if(p.dock && q.dock && p.dock[0]===q.dock[0] && p.dock[1]===q.dock[1] && u<1){
       const [site,index,open,time]=p.dock;
@@ -237,7 +238,8 @@ const squad = (() => {
     if(!slot || connecting || now-lastSent<30 || socket.readyState!==1 || socket.bufferedAmount>1024) return;
     lastSent=now;
     const controls=combat.input(now),dock=dockState();
-    socket.send(JSON.stringify(dock?{controls,dock}:controls));
+    const engine=enginePower();
+    socket.send(JSON.stringify(dock || engine?{controls,dock,engine}:controls));
   }
   function prepare(){
     const now=performance.now();
@@ -283,6 +285,12 @@ const squad = (() => {
         const g=blueShip.getContext("2d");
         if(sprite===fleet.tug || sprite===fleet.loner)g.filter="hue-rotate(165deg)";
         g.drawImage(sprite,0,0,384,384);
+      }
+      if(peer.drawn.engine){
+        ctx.save();
+        ctx.scale(size,size);
+        drawThruster(peer.drawn.engine,l,model);
+        ctx.restore();
       }
       ctx.drawImage(blueShip,-size/2,-size/2,size,size);
       ctx.scale(size,size);

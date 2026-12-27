@@ -135,7 +135,7 @@ function mixFlybys(peers){
 }
 function mixEffects(frozen) {
   const engine = !frozen && (flight==="launch" && lift>0.25 ||
-    flight==="free" && (keys.has("W")!==keys.has("S") || keys.has("Q")!==keys.has("E")));
+    flight==="free" && (boosting() || keys.has("W")!==keys.has("S") || keys.has("Q")!==keys.has("E")));
   const drilling = laser.open && beam && document.hasFocus();
   fadeLoop(effects.motor,engine ? 0.65 : 0,0.88+Math.min(1,Math.abs(speed)/fleet.limit(1))*0.5);
   const listening=squad.online && !frozen && flight==="free" && !document.hidden &&
@@ -325,9 +325,9 @@ toggleKeys.onclick=()=>{
 };
 let width, height, stars, paused = false, redraw = true;
 let angle = 0, speed = 0, x = 0, y = 0, time = 0;
-let driftX = 0, driftY = 0;
+let driftX = 0, driftY = 0, boostSpeed=0;
 function stopShip() {
-  driftX = driftY = speed = turnTime = 0;
+  driftX = driftY = speed = turnTime = boostSpeed = 0;
 }
 let turnTime = 0;
 let turnDirection = 0;
@@ -815,10 +815,12 @@ addEventListener("keydown", e => {
     else contactTower();
   }
   if (e.code === "KeyF" && !paused && !salvage.openNearby() && canMine()) startMining();
+  if(e.key==="Shift")press("Shift",true);
   if (/^Key[WASDQE]$/.test(e.code)) press(e.code[3], true);
 });
 addEventListener("keyup", e => {
   if (e.code==="KeyE") keyCharging=false;
+  if(e.key==="Shift" && !e.shiftKey)press("Shift",false);
   press(e.code.slice(3), false);
 });
 addEventListener("blur", releaseControls);
@@ -890,6 +892,15 @@ function drawModeBorder() {
 }
 
 // A rotação só muda a direção dos propulsores. A velocidade fica no referencial do universo.
+function boosting(){
+  return flight==="free" && keys.has("Shift") && !keys.has("S") && !station.empty();
+}
+function enginePower(){
+  if(flight==="launch")return lift>.3?1:0;
+  if(flight!=="free" || paused || document.querySelector("dialog[open]"))return 0;
+  if(boosting())return 2;
+  return keys.has("W") && !keys.has("S")?1:0;
+}
 function moveShip(dt,thrust,side) {
   const turn = keys.has("D") - keys.has("A");
   if (!turn || turn !== turnDirection) turnTime = 0;
@@ -903,7 +914,10 @@ function moveShip(dt,thrust,side) {
       angle+=turn*(0.75+1.75*ramp)*h;
       turnTime+=h;
     }
-    const limit=station.empty()?100:fleet.limit(mode);
+    const boost=boosting();
+    const bonus=fleet.boost();
+    boostSpeed=boost?bonus:Math.max(0,boostSpeed-h*bonus*2.5);
+    const limit=station.empty()?100:fleet.limit(mode)+(boost?bonus:0);
     const forward=thrust>0?limit:thrust*Math.min(limit,180);
     const lateral=side*Math.min(215,limit*0.75);
     const norm=Math.max(1,Math.hypot(forward,lateral)/limit);
@@ -916,16 +930,17 @@ function moveShip(dt,thrust,side) {
     const braking=tx*driftX+ty*driftY<0;
     // Corrigir o desvio lateral mais rápido que a aceleração em linha reta.
     const slip=Math.abs(tx*driftY-ty*driftX)/Math.max(1,Math.hypot(tx,ty));
-    const accel=coasting?140:Math.max(braking?440:230,Math.min(840,slip*2.5));
-    const blend=coasting?1:1-Math.exp(-h/0.42);
+    const accel=boost?Math.max(740,fleet.boost()*1.8):coasting?140:Math.max(braking?440:230,Math.min(840,slip*2.5));
+    const blend=coasting?1:1-Math.exp(-h/(boost ? .16 : .42));
     const step=gap?Math.min(blend,accel*h/gap):0;
     driftX+=dx*step;
     driftY+=dy*step;
     speed=Math.hypot(driftX,driftY);
-    if(speed>limit && (station.empty() || fleet.id()!==0)){
-      driftX*=limit/speed;
-      driftY*=limit/speed;
-      speed=limit;
+    const cap=station.empty()?100:(fleet.id()===0 && !boost?fleet.limit(1):fleet.limit(mode))+boostSpeed;
+    if(speed>cap){
+      driftX*=cap/speed;
+      driftY*=cap/speed;
+      speed=cap;
     }
     x+=driftX*h;
     y+=driftY*h;
@@ -936,7 +951,7 @@ function moveShip(dt,thrust,side) {
 
 function fly(dt) {
   time += dt;
-  let vx = 0, vy = 0, thrust = 0;
+  let vx = 0, vy = 0;
   if (flight==="destroyed") {
     speed=0;
   } else if (flight !== "free") {
@@ -947,9 +962,8 @@ function fly(dt) {
       vy = (y-oldY)/dt;
       speed = flight === "free" ? 0 : Math.hypot(vx,vy);
     }
-    thrust = flight === "launch" && lift > 0.3 ? 1 : 0;
   } else {
-    thrust = keys.has("W") - keys.has("S");
+    const thrust = boosting()?1:keys.has("W") - keys.has("S");
     moveShip(dt,thrust,keys.has("E")-keys.has("Q"));
     vx = driftX;
     vy = driftY;
@@ -962,7 +976,7 @@ function fly(dt) {
   }
   if (document.hidden) return;
   meter.value = auNumber(Math.round(speed));
-  bar.style.width = Math.min(1, speed / fleet.limit(1)) * 100 + "%";
+  bar.style.width = Math.min(1, speed / (fleet.limit(1)+(boosting()?fleet.boost():0))) * 100 + "%";
 
   // O cenário distante se desloca menos que as estrelas próximas.
   const scale = Math.max(width / sky.width, height / sky.height) * 1.07;
@@ -1014,29 +1028,48 @@ function fly(dt) {
   const hull = size * fleet.flightScale(fleet.model(),lift) * (0.78 + 0.22*lift);
   ctx.scale(hull, hull);
   if (flight==="free") drawModeBorder();
+  drawThruster(enginePower(),lift,fleet.model());
+  drawHull();
+  ctx.restore();
+}
+function drawThruster(power,elevation,model){
+  if(!elevation)return;
   ctx.save();
-  ctx.globalAlpha=lift;
-  const length = thrust > 0 ? 0.42 + 0.05*Math.sin(time*47) : 0.08;
+  ctx.globalAlpha=elevation;
+  const length=power===2 ? .74+.06*Math.sin(time*58) : power===1 ? .42+.05*Math.sin(time*47) : .08;
   const flame = ctx.createLinearGradient(0, 0.44, 0, 0.44+length);
   flame.addColorStop(0, "#fff");
-  flame.addColorStop(0.26, "#00faff");
+  flame.addColorStop(0.26,power===2?"#baffff":"#00faff");
   flame.addColorStop(1, "#0088ff00");
   ctx.fillStyle = flame;
   ctx.shadowColor = "#00eaff";
-  ctx.shadowBlur = 14;
+  ctx.shadowBlur=power===2?24:power?14:5;
+  const radius=power===2 ? .086 : .065;
   ctx.beginPath();
-  ctx.moveTo(-0.065, 0.44);
-  ctx.lineTo(0, 0.44+length);
-  ctx.lineTo(0.065, 0.44);
+  ctx.moveTo(-radius,.44);
+  ctx.lineTo(0,.44+length);
+  ctx.lineTo(radius,.44);
   ctx.fill();
+  if(model.image===fleet.titan){
+    for(const side of [-1,1]){
+      ctx.save();
+      ctx.translate(side*.144,.17);
+      ctx.scale(.62,.55);
+      ctx.beginPath();
+      ctx.moveTo(-radius,.44);ctx.lineTo(0,.44+length);ctx.lineTo(radius,.44);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   ctx.restore();
+}
+function drawHull(){
   ctx.shadowBlur = 0;
   ctx.shadowColor = "#000c";
   ctx.shadowBlur = 3 + 12*lift;
   ctx.shadowOffsetY = 3 + 10*lift;
   ctx.drawImage(ship, -0.5, -0.5, 1, 1);
   combat.drawRobots(ctx);
-  ctx.restore();
 }
 
 let last = 0;

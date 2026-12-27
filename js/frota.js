@@ -123,7 +123,7 @@ const fleet=(()=>{
   };
   rent.onclick=()=>{equip(1);display(1)};
   find("#closeDealer").onclick=()=>dealer.close();
-  return {titan,maxHp:()=>models[current].hp||22,flightScale:(model,lift)=>model===models[5]?1+2*lift:model.scale||1,tug,loner,miner,hauler,fighter,restore,open,name:()=>models[current].title,
+  return {titan,boost:()=>current===5?1000:100,maxHp:()=>models[current].hp||22,flightScale:(model,lift)=>model===models[5]?1+2*lift:model.scale||1,tug,loner,miner,hauler,fighter,restore,open,name:()=>models[current].title,
     id:()=>current,model:(index=current)=>models[index]||models[0],
     hullId:()=>current===1 && !models[1].owned?4:current>=4?current+1:current,
     canMine:()=>current===2,
