@@ -3,6 +3,8 @@ const salvage=(()=>{
   const el=id=>document.getElementById(id);
   const shipSlots=[],stack=100,kit="repair",crate="crate";
   const specs={
+    hull30:[orixParts.hull30.name,"Casco","30 PV"],
+    pulse10:[orixParts.pulse10.name,"Laser automático","3–10 de dano a cada 3 s"],
     hullE:["Bastião E28","Casco","28 PV"],
     pulseE:["Pulso L6","Laser automático","2–6 de dano a cada 3 s"],
     burstE:["Tríade L3","Laser de rajada","E · 3 tiros de 1–2 · Recarga 20 s"],
@@ -10,8 +12,10 @@ const salvage=(()=>{
   };
   const isPart=n=>Object.hasOwn(specs,n);
   const item=n=>n===kit || n===crate || isPart(n);
-  let parts=Object.keys(specs),spares=[],swap=null;
+  let parts=factoryParts.slice(),spares=[],swap=null;
   const equipped=id=>fleet.id()!==0 || parts.includes(id);
+  const laser=()=>laserStats(parts,fleet.id());
+  const maxHp=()=>hullLimit(parts[0]);
   const loadout=()=>({parts:parts.slice(),spares:spares.slice()});
   const gearKey=()=>"loner.modules."+nickname.toLowerCase()+career.scope();
   function saveParts(){
@@ -59,7 +63,7 @@ const salvage=(()=>{
     panel.querySelector("h3").textContent=fleet.name();
     panel.querySelector("img").src=ship.src;
     panel.querySelector("strong").textContent=combat.hp()+" / "+fleet.maxHp()+" PV";
-    el("moduleHint").textContent=loner?"Arraste entre o porão e os encaixes. Os dois lasers são intercambiáveis.":"Esta nave ainda não aceita troca de peças.";
+    el("moduleHint").textContent=loner?"Arraste entre o porão e os encaixes. O laser automático mais forte tem prioridade.":"Esta nave ainda não aceita troca de peças.";
     const list=el("sockets");
     list.replaceChildren();
     if(!loner)return;
@@ -237,6 +241,12 @@ const salvage=(()=>{
       if(needed[type]>0)needed[type]--;
       else shipSlots[i]=0;
     }
+    const destination=pending?.kitSlot;
+    if(needed[kit]>0 && Number.isInteger(destination) && shipSlots[destination]===0){
+      shipSlots[destination]=kit;
+      selectedKit=destination;
+      needed[kit]--;
+    }
     for(const type of Object.keys(needed)){
       for(let i=0;i<capacity && needed[type]>0;i++){
         if(!shipSlots[i]){shipSlots[i]=type;needed[type]--}
@@ -300,11 +310,13 @@ const salvage=(()=>{
     }
     if(loot && from[i]===kit && (!kitRoom() || (to[j] && !stacking)))return;
     if(loot && (from[i]===crate || isPart(from[i])) && (used()>=capacity || to[j]))return;
-    if(squad.online && loot){
+    if(loot && (squad.online || current.id==="container")){
       const amount=item(from[i])?1:Math.min(from[i],j==null?room():stack-to[j]);
       if(pending || !amount)return;
-      pending=current;
-      squad.burst({claim:{wreck:current.id,index:i,amount,slot:j}});
+      pending={id:current.id,kitSlot:from[i]===kit?j:null};
+      const claim={wreck:current.id,index:i,amount,slot:j};
+      if(squad.online)squad.burst({claim});
+      else combat.claimContainer(claim);
       return;
     }
     if(loot && item(from[i])){
@@ -390,6 +402,11 @@ const salvage=(()=>{
       grid.append(cell);
     });
   }
+  function syncContainer(contents){
+    if(current?.id!=="container" || !cargo.open)return;
+    current.items=contents?.items || Array(8).fill(0);
+    render();
+  }
   function inventory(box){
     const fitting=box==="modules";
     cargo.classList.toggle("fitting",fitting);
@@ -405,8 +422,8 @@ const salvage=(()=>{
   function render(){
     resize();
     if(!el("modules").hidden)renderModules();
-    el("damageMin").textContent=equipped("pulseE")?"2":"—";
-    el("damageMax").textContent=equipped("pulseE")?"6":"—";
+    el("damageMin").textContent=laser()?.min??"—";
+    el("damageMax").textContent=laser()?.max??"—";
     fill(el("slots"),shipSlots);
     el("count").textContent=used()+" / "+capacity+" espaços";
     el("cargoFill").style.width=used()/capacity*100+"%";
@@ -414,11 +431,18 @@ const salvage=(()=>{
     if(!current)return;
     fill(el("cacheSlots"),current.items);
     const amount=total(current.items);
-    el("cacheName").textContent=current.storage?"Baú":current.player?"Destroços de jogador":"Destroços piratas";
+    const container=current.id==="container";
+    el("cacheName").textContent=container?"Contêiner":current.storage?"Baú":current.player?"Destroços de jogador":"Destroços piratas";
     const kits=current.items.filter(n=>n===kit).length;
     const crates=current.items.filter(n=>n===crate).length;
     const pieces=current.items.filter(isPart).length;
     el("remaining").textContent=amount+" CR"+(pieces?" · "+pieces+" peça(s)":"")+(crates?" · "+crates+(crates===1?" carga":" cargas"):"")+(kits?" · "+kits+(kits===1?" kit":" kits"):"");
+    if(container){
+      el("lootHint").textContent=!amount && !kits?"Contêiner vazio. Mesa liberada.":
+        (amount && room()) || (kits && kitRoom())?"Arraste ou clique para levar ao porão. O restante fica na mesa.":
+        "Porão cheio. Libere espaço e volte à mesa.";
+      return;
+    }
     el("lootHint").textContent=current.storage?"Clique ou arraste para transferir créditos.":
       !amount && !kits && !crates && !pieces?"Saque concluído.":(amount && room()) || (kits && kitRoom()) || used()<capacity?"Clique ou arraste para o porão.":"Porão cheio.";
   }
@@ -441,5 +465,5 @@ const salvage=(()=>{
   function syncAccount(value){
     if(value!==account() && saveAccount(value))station.refresh();
   }
-  return {equipped,loadout,restoreParts,syncParts,fitFailed,refresh,account,syncAccount,restoreHold,loseHold,collected,cancelClaim:()=>{pending=null},updateLoot:w=>{if(current===w && cargo.open)render()},inventory,used,room,kitRoom,credits,reward,quickInventory,expireLoot};
+  return {syncContainer,equipped,laser,maxHp,loadout,restoreParts,syncParts,fitFailed,refresh,account,syncAccount,restoreHold,loseHold,collected,cancelClaim:()=>{pending=null},updateLoot:w=>{if(current===w && cargo.open)render()},inventory,used,room,kitRoom,credits,reward,quickInventory,expireLoot};
 })();

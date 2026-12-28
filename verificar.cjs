@@ -79,6 +79,60 @@ function basic(){
   assert(rig.fit(1,1,"burstE") && rig.fit(1,2,"pulseE"));
   rig.tick(.1);
   assert.equal(rig.snapshot(1).shots.length,1);
+  stage="retirada parcial do contêiner";
+  const table=require("./js/batalha.js")();
+  table.input(1,[0,0,0,1,1,0,0,-1,1,0]);
+  table.restore(1,{opening:1,contents:{credits:117,kits:2},hold:990});
+  table.trade(1,"Sol",{action:"collect"});
+  assert.equal(table.claim(1,"container",0,100),10);
+  assert.equal(table.claim(1,"container",2,1),0);
+  table.trade(1,"Sol",{action:"collect"});
+  assert.deepEqual(table.stock(1).contents.items.slice(0,4),[90,17,"repair","repair"]);
+  table.store(1,300,false);
+  assert.equal(table.claim(1,"container",2,1),"repair");
+  assert.equal(table.claim(1,"container",2,1),0);
+  assert.equal(table.claim(1,"container",3,1),"repair");
+  assert.equal(table.claim(1,"container",0,100),90);
+  assert.equal(table.claim(1,"container",1,100),17);
+  assert.equal(table.stock(1).opening,0);
+  assert.equal(table.stock(1).contents,null);
+  assert.equal(table.stock(1).balance,300);
+  assert.equal(table.remove(1).hold,807);
+  stage="peças de Orix";
+  const upgrade=require("./js/batalha.js")();
+  upgrade.input(1,[0,0,0,1,1,0,0,-1,1,0]);
+  upgrade.restore(1,{balance:160});
+  for(const [part,index] of [["hull30",0],["pulse10",1]]){
+    upgrade.trade(1,"Sol",{action:"module",part,price:0});
+    assert(upgrade.fit(1,index,part));
+  }
+  assert.equal(upgrade.stock(1).balance,0);
+  assert.equal(upgrade.hp(1),30);
+  upgrade.input(2,[3400,-6650,0,1,0,0,1,-1,1,0]);
+  upgrade.input(1,[3100,-6650,0,1,0,0,1,5,2,0]);
+  upgrade.tick(.1);
+  const shot=upgrade.snapshot(1).shots[0];
+  assert.deepEqual([shot.minDamage,shot.maxDamage],[3,10]);
+  stage="patrulhas Víbora";
+  const hunt=require("./js/batalha.js")(),vipers=new Map();
+  for(const region of hunt.galaxy.regions){
+    const size=region.level===1?16000:12000;
+    for(let x=-size;x<=size;x+=4000)for(let y=-size;y<=size;y+=4000){
+      hunt.input(1,[region.x+x,region.y+y,0,1,0,0,1,-1,1,0]);
+      for(const b of hunt.snapshot(1).pirates)if(b.center.viper)vipers.set(b.i,b);
+    }
+  }
+  assert.equal(vipers.size,10);
+  assert.equal(new Set([...vipers.values()].map(b=>b.level)).size,10);
+  const viper=[...vipers.values()].find(b=>b.level===1);
+  assert.equal(viper.maxHp,16);
+  const volley=new Set();
+  for(let i=0;i<17;i++){
+    hunt.input(1,[viper.x,viper.y,0,1,0,i*100,1,-1,1,0]);
+    hunt.tick(.1);
+    for(const s of hunt.snapshot(1).shots)if(!s.owner && s.rapid)volley.add(s.id);
+  }
+  assert.equal(volley.size,3);
   stage="geografia e níveis das patrulhas";
   const universe=require("./js/batalha.js")(),galaxy=universe.galaxy;
   assert.equal(galaxy.right-galaxy.left,222000);
@@ -447,6 +501,16 @@ async function browserTest(){
       station.burn(8*unitsPerAU);
       if(document.querySelector("#fuel").textContent!=="Combustível 95%") throw Error("Consumo incorreto após 8 UA");
       updateManeuver(5);
+      keys.add("W");
+      mixEffects(false);
+      const normal=effects.motor.rate;
+      startBoost();
+      mixEffects(false);
+      if(effects.motor.rate<normal*1.25)throw Error("Som do turbo ausente");
+      boostUntil=boostReady=0;
+      mixEffects(false);
+      if(effects.motor.rate!==normal)throw Error("Som do turbo não voltou ao normal");
+      keys.delete("W");
       startBoost(100);
       if(!boosting(3099) || boosting(3100))throw Error("Duração do boost");
       startBoost(13099);
@@ -616,8 +680,11 @@ async function browserTest(){
     stage="pilhas de 10 kits e menu de reparo";
     await p.evaluate(()=>{bay=bays[0];x=bay.x;y=bay.y;station.enter()});
     await p.click("#diner");
+    assert(await p.isEnabled('[data-part="pulse10"]'));
+    assert(await p.isEnabled('[data-part="hull30"]'));
     await p.click("#buyKit");
     await p.click("#buyKit");
+    assert(await p.isDisabled('[data-part="pulse10"]'));
     await p.click("#backDeck");
     assert.deepEqual(await p.evaluate(()=>[salvage.used(),salvage.room(),salvage.credits()]),[2,883,17]);
     assert.deepEqual(await p.locator("#quickSlots .repairKit b").allTextContents(),["2"]);
@@ -683,9 +750,14 @@ async function browserTest(){
     await p.evaluate(()=>{market.setCrates(0);salvage.refresh();flight="docked";x=bay.x;y=bay.y});
     stage="porta privativa da cabine e placa da sala de cargas";
     await p.evaluate(()=>{bay=bays[0];station.enter()});
+    await p.evaluate(()=>{
+      window.doorSounds=0;
+      effects.porta.addEventListener("playing",()=>window.doorSounds++);
+    });
     await p.click("#cabin");
     await p.waitForSelector("#hall.inCabin:not(.crossing) #chest");
     assert(await p.isVisible("#crateTable"));
+    assert.equal(await p.evaluate(()=>window.doorSounds),1);
     stage="colisão e abertura de carga na cabine";
     assert.equal(await p.evaluate(()=>{
       keys.add("W");
@@ -709,20 +781,47 @@ async function browserTest(){
       const now=Date.now;
       Date.now=()=>now()+1801000;
       window.realClock=now;
-      return salvage.account();
+      return [salvage.account(),salvage.credits(),market.kits()];
     });
     await p.keyboard.press("e");
-    await p.click("#serviceActions button");
-    const prize=await p.evaluate(()=>{Date.now=window.realClock;return salvage.account()})-beforePrize;
-    assert(prize>=60 && prize<=217);
-    const robots=await p.evaluate(()=>market.kits()-1);
-    assert(robots>=0 && robots<=5);
-    await p.click("#backDeck");
+    await p.waitForSelector("#cargo[open] #cacheSlots button");
+    assert.equal(await p.innerText("#cacheName"),"Contêiner");
+    const prize=await p.evaluate(()=>market.contents());
+    assert(prize.credits>=60 && prize.credits<=217 && prize.kits>=0 && prize.kits<=5);
+    assert.deepEqual(await p.evaluate(()=>[salvage.account(),salvage.credits(),market.kits()]),beforePrize);
+    await p.keyboard.press("i");
+    await p.keyboard.press("e");
+    assert.deepEqual(await p.evaluate(()=>market.contents()),prize);
+    await p.locator("#cacheSlots button").first().dragTo(p.locator("#slots div:not(.loaded)").first());
+    assert.equal(await p.evaluate(()=>salvage.credits()),beforePrize[1]+prize.items[0]);
+    if(prize.kits)await p.locator("#cacheSlots .repairKit").first().dragTo(p.locator("#slots .repairKit").first());
+    const rest=await p.locator("#cacheSlots button").count();
+    for(let i=0;i<rest;i++)await p.locator("#cacheSlots button").first().click();
+    assert.deepEqual(await p.evaluate(()=>{
+      Date.now=window.realClock;
+      return [salvage.account(),salvage.credits(),market.kits(),market.opening(),market.contents()];
+    }),[beforePrize[0],beforePrize[1]+prize.credits,beforePrize[2]+prize.kits,0,null]);
+    await p.keyboard.press("i");
+    await p.evaluate(()=>{
+      market.setKits(0);
+      market.setCrates(0,Date.now()-1);
+      market.receive({...salvage.loadout(),balance:salvage.account(),kits:0,crates:0,offers:[],
+        opening:market.opening(),contents:{credits:0,kits:1,items:["repair",0,0,0,0,0,0,0]}});
+      salvage.refresh();
+    });
+    await p.keyboard.press("e");
+    const targetSlot=p.locator("#slots div:not(.loaded)").last();
+    const targetIndex=await targetSlot.getAttribute("data-slot");
+    await p.locator("#cacheSlots .repairKit").dragTo(targetSlot);
+    assert.equal(await p.locator("#slots .repairKit").getAttribute("data-slot"),targetIndex);
+    assert.equal(await p.evaluate(()=>market.opening()),0);
+    await p.keyboard.press("i");
     await p.click("#chest");
     await p.waitForSelector("#cargo[open]");
     await p.keyboard.press("i");
     await p.click("#exitCabin");
     await p.waitForSelector("#hall.inOris:not(.inCabin,.crossing) #cabin");
+    assert.equal(await p.evaluate(()=>window.doorSounds),2);
     for(const id of ["cabin","toSorting"]){
       if(id==="toSorting")await p.evaluate(()=>{bay=freight.bays[0];station.enter()});
       assert(await p.evaluate(id=>{
@@ -796,14 +895,17 @@ async function browserTest(){
     await p.keyboard.press("m");
     assert.equal(await baseOnMap(),2);
     await p.evaluate(()=>localStorage.setItem("loner.garra.r1.atlas"+career.scope(),"1"));
-    await p.evaluate(()=>levels.gain(4,120));
+    await p.evaluate(()=>levels.gain(120));
     await startPilot("Atlas",true);
     assert.equal(await p.locator("#levels b").first().textContent(),"2");
+    assert.deepEqual(await p.locator("#xpRows strong").allTextContents(),["Nível","Orix","Garra","Vesta","Transporte","Patrulha"]);
+    assert.equal(await p.locator("#xpRows b").nth(1).textContent(),"Nv. 2");
+    assert.equal(await p.locator("#xpRows b").last().textContent(),"Nv. 1");
     assert.ok(await p.evaluate(()=>fleet.model(1).owned));
     assert.deepEqual(await p.evaluate(()=>combat.bases.filter(combat.discovered).map(b=>b.number)),[1,4]);
     assert.deepEqual(await visiblePorts(),["Forja Vesta","Sentinela","Garra","Rota Sul"]);
     await startPilot("Atlas");
-    assert.deepEqual(await p.locator("#levels b").allTextContents(),["1","Nv. 1","Nv. 1","Nv. 1","Nv. 1"]);
+    assert.deepEqual(await p.locator("#levels b").allTextContents(),["1","Nv. 1","Nv. 1","Nv. 1","Nv. 1","Nv. 1"]);
     await startPilot("Atlas",true);
     assert.equal(await p.locator("#levels b").first().textContent(),"1");
     assert.ok(await freshFleet());
@@ -839,6 +941,25 @@ async function browserTest(){
       assert.equal(await p.locator("#serviceActions button").count(),0);
       await p.click("#backDeck");
     }
+    stage="compras na Loja de Suprimentos";
+    await p.goto(url+"?teste=piratas");
+    await p.waitForFunction(()=>flight==="free");
+    await p.evaluate(async()=>{
+      const art=new Image();
+      art.src="imagens/naves/vibora.png";
+      await art.decode();
+      bay=bays[0];x=bay.x;y=bay.y;flight="docked";station.enter();
+      salvage.syncAccount(160);
+    });
+    await p.click("#diner");
+    await p.click('[data-part="pulse10"]');
+    await p.click('[data-part="hull30"]');
+    assert.deepEqual(await p.evaluate(()=>[salvage.account(),...salvage.loadout().spares]),[0,"pulse10","hull30"]);
+    await p.click("#backDeck");
+    await p.keyboard.press("n");
+    await p.locator("#slots .spare:has(.pulse10)").dragTo(p.locator('[data-socket="1"]'));
+    await p.locator("#slots .spare:has(.hull30)").dragTo(p.locator('[data-socket="0"]'));
+    assert.deepEqual(await p.evaluate(()=>[fleet.maxHp(),salvage.laser().min,salvage.laser().max]),[30,3,10]);
     stage="combate e coleta de créditos";
     await p.goto(url+"?teste=piratas");
     await p.waitForFunction(()=>document.querySelector("#burstSkill span").textContent==="E");
@@ -894,6 +1015,8 @@ async function browserTest(){
       }
     });
     assert(dropped>=1 && dropped<=10);
+    assert.deepEqual(await p.evaluate(()=>Array.from(document.querySelectorAll("#xpRows progress"),b=>b.value)),[20,20,0,0,0,0]);
+    assert.equal(await p.evaluate(()=>home.name),"Orix");
     assert.equal(await p.innerText("#wreckAction"),"F · Saquear");
     await p.keyboard.press("f");
     if(await p.locator("#cacheSlots [title^='Carga lacrada']").count())await p.click("#cacheSlots [title^='Carga lacrada']");

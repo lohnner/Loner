@@ -86,7 +86,7 @@ const bridgeUI=(()=>{
     const port=outposts.find(site=>site.bays.includes(bay));
     const room=hall.classList.contains("inCabin")?"Cabine de "+nickname:
       hall.classList.contains("sorting")?"Sala de cargas":"Convés";
-    const label=(port?.name || "Nave-mãe")+" · "+room;
+    const label=(port?.name || home.name)+" · "+room;
     if(lastRoom!==label && !hall.classList.contains("crossing")){
       lastRoom=label;
       log(label);

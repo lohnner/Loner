@@ -104,7 +104,7 @@ const galaxyMap=(()=>{
       }
       if(sprite.naturalWidth)g.drawImage(sprite,X(p.x)-size/2,Y(p.y)-size/2,size,size);
       if(p.number && k>.008)label("Base pirata "+p.number,X(p.x),Y(p.y)-size/2-9,"#ff9984",11);
-      if(!p.number && k*expansion>.0033)label(p.name||"Nave-mãe",X(p.x),Y(p.y)-size/2-7,"#fff",11);
+      if(!p.number && k*expansion>.0033)label(p.name,X(p.x),Y(p.y)-size/2-7,"#fff",11);
     }
     for(const m of mates){
       const a=X(m.state[0]),b=Y(m.state[1]);
@@ -211,7 +211,7 @@ const galaxyMap=(()=>{
         c.fillStyle="#490f20";c.fill();c.lineWidth=1.4;c.strokeStyle="#ff6959";c.stroke();
       }
       if(sprite.naturalWidth)c.drawImage(sprite,a-size/2,b-size/2,size,size);
-      if(detail && Math.abs(a)<hw-30)text(p.name||(p===home?"Nave-mãe":"Base pirata "+p.number),a,b-20,p.number?"#ff9984":"#e1f4ff");
+      if(detail && Math.abs(a)<hw-30)text(p.name||"Base pirata "+p.number,a,b-20,p.number?"#ff9984":"#e1f4ff");
     }
     if(assigned){c.strokeStyle="#ffd46e";c.strokeRect(sx(assigned.x)-5,sy(assigned.y)-5,10,10)}
     for(const mate of squad.peers().filter(squad.ally)){

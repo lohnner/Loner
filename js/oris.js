@@ -64,6 +64,7 @@ const station = (() => {
   const sorting=[clerk,fromSorting];
   let crossing=false;
   async function slideDoor(open){
+    if(open)playSound("porta");
     hall.classList.toggle("doorOpen",open);
     const panels=byId("cargoDoor").querySelectorAll("i");
     await Promise.all([...panels].flatMap(p=>p.getAnimations().map(a=>a.finished)));
@@ -295,12 +296,21 @@ const station = (() => {
     timer.hidden=!market.opening();
     timer.textContent=ready?"Carga pronta":time;
     if(!counter.open || nearby!==table)return;
+    if(ready && market.contents()?.items){
+      counter.close();
+      toggleCargo({id:"container",items:market.contents().items});
+      return;
+    }
     counter.querySelector("strong").textContent=count+(count===1?" carga":" cargas")+" no porão";
     counter.querySelector("p").textContent=receipt || (left?"A mesa continua trabalhando mesmo se você sair da cabine.":
       ready?"A carga está aberta. Recolha o conteúdo para liberar a mesa.":
       count?"A mesa abre uma carga por vez. Você pode sair e voltar depois.":"Procure contêineres em Oris ou após destruir inimigos. Aproxime-se e use 5.");
     actions.replaceChildren();
-    const button=action(left?"Abrindo · "+time:ready?"Recolher conteúdo":"Colocar carga · 30 min",()=>{
+    if(ready && !receipt){
+      market.submit({action:"collect"});
+      return;
+    }
+    const button=action(left?"Abrindo · "+time:ready?"Ver contêiner":"Colocar carga · 30 min",()=>{
       button.disabled=true;
       market.submit({action:ready?"collect":"unseal"});
     },!!left || (!ready && !count));
@@ -322,7 +332,7 @@ const station = (() => {
     counter.querySelector("small").textContent = sites===terminal || sites===sorting ? "ROTA SUL  /  CARGA E TRANSPORTE" :
       sites===yard ? "GARRA  /  ESTALEIRO" :
       sites===precinct ? "SENTINELA  /  POLÍCIA ESPACIAL" :
-        sites===factory ? "VESTA  /  FORJA ORBITAL" : "ORIS  /  NAVE-MÃE";
+        sites===factory ? "VESTA  /  FORJA ORBITAL" : "ORIX  /  NAVE-MÃE";
     let info;
     const trading=nearby===shop || nearby===diner;
     byId("tradingPost").hidden=!trading;

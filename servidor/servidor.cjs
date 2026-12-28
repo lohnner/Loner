@@ -17,9 +17,9 @@ const files=new Set(("vendor/peerjs/peerjs.min.js js/conexao.js css/mercado.css 
  "js/raspagem.js imagens/naves/raspagem.png imagens/cenarios/raspagem.png "+
  "js/empresas.js imagens/naves/sentinela-p1.png js/policia.js imagens/naves/policia.png imagens/cenarios/policia.png "+
  "js/forja.js imagens/naves/forja.png imagens/cenarios/vesta-conves.png imagens/naves/nave-mae-hangares.png "+
- "index.html css/style.css audio/loops.js js/oris.js js/cargas.js js/script.js js/rede.js js/batalha.js js/combate.js imagens/naves/pirata.png imagens/naves/base-pirata.png "+
+ "index.html css/style.css audio/loops.js js/oris.js js/cargas.js js/script.js js/rede.js js/batalha.js js/combate.js imagens/naves/pirata.png imagens/naves/vibora.png imagens/naves/base-pirata.png "+
  "imagens/cenarios/asteroides.png imagens/itens/bomba.png imagens/cenarios/cabine.png imagens/personagens/luma.png imagens/naves/nave-inicial-corrigida.png imagens/naves/nave-mae.png imagens/cenarios/oris-mercado.png imagens/itens/microrrobos.png imagens/itens/mesa-caixas.png imagens/personagens/piloto.png imagens/cenarios/universo.png "+
- "audio/wav/escotilha-hidraulica.wav audio/wav/pouso.wav audio/wav/partida.wav audio/wav/viagem.wav audio/wav/batalha.wav audio/wav/mineracao.wav").split(" "));
+ "audio/wav/escotilha.wav audio/wav/escotilha-hidraulica.wav audio/wav/pouso.wav audio/wav/partida.wav audio/wav/viagem.wav audio/wav/batalha.wav audio/wav/mineracao.wav").split(" "));
 const types={".svg":"image/svg+xml",".js":"application/javascript",".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".wav":"audio/wav"};
 const epoch=20261226,capacity=16;
 const server=http.createServer((req,res)=>{
@@ -154,7 +154,7 @@ wss.on("connection",ws=>{
     if(m?.claim){
       const {wreck,index,amount,slot}=m.claim;
       const taken=battle.claim(player.id,wreck,index,amount);
-      ws.send(JSON.stringify({loot:{wreck,index,slot,taken},stock:typeof taken==="string"?battle.stock(player.id):undefined,fight:battle.snapshot(player.id)}));
+      ws.send(JSON.stringify({loot:{wreck,index,slot,taken},stock:wreck==="container" || typeof taken==="string"?battle.stock(player.id):undefined,fight:battle.snapshot(player.id)}));
       return;
     }
     if(m?.store){

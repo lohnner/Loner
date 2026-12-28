@@ -63,6 +63,7 @@ const market=(()=>{
     salvage.syncAccount(data.balance);
     setKits(data.kits);
     setCrates(data.crates||0,data.opening||0);
+    salvage.syncContainer(data.contents);
     station.updateTable(receipt);
     if(changed)salvage.refresh();
     if(get("counter").open && !get("tradingPost").hidden)render(receipt);
@@ -71,6 +72,23 @@ const market=(()=>{
     const balance=salvage.account(),n=kits(),full=!salvage.kitRoom();
     get("counter").querySelector("strong").textContent=balance+" CR";
     get("kitStock").textContent="No inventário · "+n+(full?" · Porão cheio":" · Até 10 por espaço");
+    const goods=get("shipGoods");
+    goods.hidden=trading;
+    if(!trading){
+      if(!goods.children.length){
+        for(const [part,product] of Object.entries(orixParts)){
+          const row=document.createElement("div");
+          const stats=product.hp?product.hp+" PV totais":product.min+"–"+product.max+" de dano a cada 3 s";
+          row.innerHTML='<i class="moduleIcon '+part+'"></i><div><strong>'+product.name+
+            '</strong><br>'+stats+'</div><button data-part="'+part+'">Comprar · '+product.price+' CR</button>';
+          row.lastChild.onclick=()=>submit({action:"module",part});
+          goods.append(row);
+        }
+      }
+      for(const button of goods.querySelectorAll("button")){
+        button.disabled=salvage.room()<100 || balance<orixParts[button.dataset.part].price;
+      }
+    }
     get("buyKit").hidden=trading;
     get("buyKit").disabled=full || balance<5;
     get("exchangeDesk").hidden=!trading;

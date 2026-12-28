@@ -1,5 +1,7 @@
 const combat=(()=>{
   const world=createBattle(pilotStore),base=world.base;
+  const viper=new Image();
+  viper.src="imagens/naves/vibora.png";
   const fighter=new Image(),fort=new Image();
   fighter.src="imagens/naves/pirata.png";fort.src="imagens/naves/base-pirata.png";
   const hud=document.querySelector("#battleHud");
@@ -156,6 +158,12 @@ const combat=(()=>{
     receive(world.snapshot(1));
     market.receive(world.stock(1));
   }
+  function claimContainer({wreck,index,slot,amount}){
+    syncSolo();
+    const taken=world.claim(1,wreck,index,amount);
+    market.receive(world.stock(1));
+    salvage.collected({wreck,index,slot,taken});
+  }
   function trade(request){
     syncSolo();
     const receipt=world.trade(1,nickname,request);
@@ -272,7 +280,7 @@ const combat=(()=>{
     }
     if(state.hullId===data.hullId && data.hp>0 && data.hp<state.hp)sound(155,28,0.35,0.2);
     const kills=(data.baseKills||0)-(state.baseKills||0);
-    if(kills>0)levels.gain(4,kills*20);
+    if(kills>0)levels.gain(kills*20);
     if(kills>0)
       bridgeUI.log("Nave pirata destruída.",2);
     state=data;
@@ -290,7 +298,7 @@ const combat=(()=>{
       lift=angle=0;x=bay.x;y=bay.y;
       flight="docked";
       station.enter({rescue:true});
-      greeting.textContent="Resgate dos Oris";
+      greeting.textContent="Resgate dos Orix";
       rescued=true;
       speech.textContent="Rebocamos sua nave até o hangar.";
       next.textContent="Restaurando casco…";
@@ -321,7 +329,7 @@ const combat=(()=>{
     if(visible){
       const target=pirateById(selected);
       const msg=mode!==2?(target?"Alvo selecionado · 2 para atacar":"2 · Batalha"):!target?"Tab · Selecionar alvo":
-        (!salvage.equipped("pulseE")?"Laser automático ausente":range(target)>world.reach?"Fora de alcance · Aproxime-se":"Ataque automático");
+        (!salvage.laser()?"Laser automático ausente":range(target)>world.reach?"Fora de alcance · Aproxime-se":"Ataque automático");
       const status=msg;
       if(hud.textContent!==status)hud.textContent=status;
       hud.classList.toggle("hit",!!state.hit || state.hp<=fleet.maxHp()*.28);
@@ -479,12 +487,14 @@ const combat=(()=>{
       ctx.save();ctx.rotate(b.a);
       if(b.flash>0)ctx.filter="brightness(2)";
       ctx.fillStyle="#ff6d39";ctx.beginPath();ctx.moveTo(-6,44);ctx.lineTo(0,64+4*Math.sin(time*40));ctx.lineTo(6,44);ctx.fill();
-      ctx.drawImage(fighter,-51,-51,102,102);
+      ctx.drawImage(b.center.viper && viper.naturalWidth?viper:fighter,-51,-51,102,102);
       ctx.restore();
       ctx.fillStyle="#260b18";ctx.fillRect(-39,-71,78,8);
       ctx.fillStyle="#ff5549";ctx.fillRect(-37,-69,74*b.hp/b.maxHp,4);
       ctx.textAlign="center";ctx.font="bold 16px Arial";ctx.fillStyle="#ffd4c5";
-      ctx.strokeStyle="#210c1b";ctx.lineWidth=4;ctx.strokeText("Pirata Nv. "+b.level+" · "+b.hp+"/"+b.maxHp,0,-78);ctx.fillText("Pirata Nv. "+b.level+" · "+b.hp+"/"+b.maxHp,0,-78);
+      const label=(b.center.viper?"Víbora":"Pirata")+" Nv. "+b.level+" · "+b.hp+"/"+b.maxHp;
+      if(b.center.viper)ctx.fillStyle="#ffbf52";
+      ctx.strokeStyle="#210c1b";ctx.lineWidth=4;ctx.strokeText(label,0,-78);ctx.fillText(label,0,-78);
       ctx.restore();
     }
     ctx.lineCap="round";
@@ -529,5 +539,5 @@ const combat=(()=>{
     selectMode(2);
     selected=id+3;
   }
-  return {fit,tractor,bases:world.bases,overStation:world.overStation,galaxy:world.galaxy,zones:world.zones,trade,repairBlock,activateRepair,drones,dodge,roll,safeZone:world.safeZone,protectedAt:world.protectedAt,drawHealth,attackPilot,locked:id=>selected===id+3,base,fort,burst,patrolRadius:world.patrolRadius,rescue,hp:()=>state.hp,discovered,selectNearest,stop,input,receive,tick,background,draw};
+  return {fit,claimContainer,tractor,bases:world.bases,overStation:world.overStation,galaxy:world.galaxy,zones:world.zones,trade,repairBlock,activateRepair,drones,dodge,roll,safeZone:world.safeZone,protectedAt:world.protectedAt,drawHealth,attackPilot,locked:id=>selected===id+3,base,fort,burst,patrolRadius:world.patrolRadius,rescue,hp:()=>state.hp,discovered,selectNearest,stop,input,receive,tick,background,draw};
 })();

@@ -18,6 +18,11 @@ for (const name of oneShots) {
   sound.preservesPitch = false;
   effects[name] = sound;
 }
+// As portas internas abrem em 0,48 s e podem tocar com o voo pausado.
+effects.porta=new Audio("audio/wav/escotilha.wav");
+effects.porta.preload="auto";
+effects.porta.volume=.55;
+effects.porta.playbackRate=1.4/.48;
 const hatchSeconds=3.3;
 const closeAfterLanding=3.2;
 const closedHold=1;
@@ -131,9 +136,11 @@ function mixFlybys(peers){
   }
 }
 function mixEffects(frozen) {
+  const turbo=!frozen && boosting();
   const engine = !frozen && (flight==="launch" && lift>0.25 ||
-    flight==="free" && (boosting() || keys.has("W")!==keys.has("S")));
-  fadeLoop(effects.motor,engine ? 0.65 : 0,0.88+Math.min(1,Math.abs(speed)/fleet.limit(1))*0.5);
+    flight==="free" && (turbo || keys.has("W")!==keys.has("S")));
+  const rpm=0.88+Math.min(1,Math.abs(speed)/fleet.limit(1))*0.5;
+  fadeLoop(effects.motor,turbo ? .74 : engine ? .65 : 0,turbo ? rpm*1.32 : rpm);
   const listening=squad.online && !frozen && flight==="free" && !document.hidden &&
     document.hasFocus() && audioContext.state==="running" && effects.motor;
   if(listening || nearbyEngines.size)mixFlybys(listening?squad.peers():[]);
@@ -161,6 +168,7 @@ carrier.src = "imagens/naves/nave-mae-hangares.png";
 const carrierRatio = 20;
 const carrierSpan = carrierRatio * 148;
 const home=combat.safeZone;
+home.name="Orix";
 const forge = createForge(combat.zones[1]);
 const police = createPolice(combat.zones[3]);
 const scrap = createScrap(combat.zones[4]);
@@ -540,7 +548,7 @@ function toggleMap() {
 function drawMap() {
   galaxyMap.draw(x,y,angle,squad.peers().filter(squad.ally));
   galaxyMap.radar(chart,16500,true);
-  document.querySelector("#range").textContent=assigned?"Hangar "+assigned.id+" · "+formatRange(padRange()):"Nave-mãe · "+formatRange(Math.hypot(x-home.x,y-home.y));
+  document.querySelector("#range").textContent=assigned?"Hangar "+assigned.id+" · "+formatRange(padRange()):home.name+" · "+formatRange(Math.hypot(x-home.x,y-home.y));
 }
 
 const miniMap = document.querySelector("aside");
@@ -625,7 +633,7 @@ function drawCarrier(playerSize,dt) {
   galaxyMap.radar(document.getElementById("radar"));
   const target=assigned||home;
   const spanUnits=Math.hypot(target.x-x,target.y-y);
-  const caption=assigned?"Hangar "+assigned.id:"Nave-mãe";
+  const caption=assigned?"Hangar "+assigned.id:home.name;
   if (distance.previousElementSibling.textContent !== caption) distance.previousElementSibling.textContent = caption;
   const label = formatRange(spanUnits);
   if (distance.textContent !== label) distance.textContent = label;

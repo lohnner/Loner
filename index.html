@@ -13,8 +13,8 @@
   <script defer src="vendor/peerjs/peerjs.min.js"></script>
   <script defer src="js/conexao.js"></script>
   <script defer src="js/rede.js"></script>
-  <script defer src="js/cargas.js"></script>
   <script defer src="js/batalha.js"></script>
+  <script defer src="js/cargas.js"></script>
   <script defer src="js/combate.js"></script>
   <script defer src="js/forja.js"></script>
   <script defer src="js/policia.js"></script>
@@ -103,7 +103,7 @@
   <button id="tower" hidden></button>
   <aside role="button" tabindex="0" title="Mapa geral (M)" aria-label="Abrir mapa geral (M)">
     <canvas id="radar" aria-label="Minimapa com fronteiras, níveis e zonas PvE"></canvas>
-    <div><span>Nave-mãe</span> <span id="distance"></span></div>
+    <div><span>Orix</span> <span id="distance"></span></div>
   </aside>
   <nav id="modes" aria-label="Modos da nave" hidden>
     <button aria-pressed="true"><b>1</b> Viagem</button>
@@ -143,7 +143,7 @@
           <dt>Velocidade</dt><dd id="cargoSpeed"></dd>
           <dt>Dano mínimo</dt><dd id="damageMin"></dd>
           <dt>Dano máximo</dt><dd id="damageMax"></dd>
-          <dt>Contrato</dt><dd>Aluguel · Oris</dd>
+          <dt>Contrato</dt><dd>Aluguel · Orix</dd>
         </dl>
       </div>
       <div id="modules" hidden>
@@ -160,7 +160,7 @@
         <div class="readings">Porão de carga <b id="count"></b></div>
         <div class="capacity"><div id="cargoFill"></div></div>
         <div id="slots"></div>
-        <div id="levels" role="group" aria-label="Níveis da conta e das profissões"></div>
+        <div id="levels" role="group" aria-label="Nível do piloto e das raças"></div>
         <div class="readings"><span id="balance"></span><span id="closeKey">I · Fechar</span></div>
       </div>
     </div>  </dialog>
@@ -178,12 +178,12 @@
       <figcaption><strong>Luma</strong>Torre de controle</figcaption>
     </figure>
     <div class="transmission">
-      <div class="channel"><span>Frota Oris</span>
+      <div class="channel"><span>Frota Orix</span>
         <svg viewBox="0 0 60 20" aria-hidden="true"><path d="M2 9v2m5-5v8m5-11v14m5-10v6m5-12v18m5-15v12m5-8v4m5-7v10m5-12v14m5-10v6m5-5v4m5-3v2"/></svg>
       </div>
       <div class="dialogue">
-      <h2 id="greeting">Boas-vindas à frota dos Oris!</h2>
-      <p id="speech">Sou a Luma, da torre dos Oris. Qual é o seu nome de piloto?</p>
+      <h2 id="greeting">Boas-vindas à nave-mãe Orix!</h2>
+      <p id="speech">Sou Luma, uma IA da raça Orix. Qual é o seu nome de piloto?</p>
       </div>
       <input id="nick" type="text" placeholder="Seu apelido" aria-label="Apelido do piloto" required maxlength="20" autocomplete="off" autofocus>
       <button id="next" disabled>Confirmar apelido</button>
@@ -300,6 +300,7 @@
         <div><h3>Kit de microrrobôs</h3><span>Repara 9 a 16 PV em 8 segundos. Em voo, clique com o botão direito no kit e escolha Usar.</span><b id="kitStock"></b></div>
       </div>
       <button id="buyKit">Comprar kit · 5 CR</button>
+      <div id="shipGoods"></div>
       <div id="exchangeDesk">
         <form id="listKit"><label for="offerPrice">Preço por kit em CR</label>
           <input id="offerPrice" type="number" min="1" max="99999" step="1" required value="5">

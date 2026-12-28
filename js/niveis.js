@@ -1,8 +1,8 @@
 "use strict";
 const levels=(()=>{
-  // Mesmos índices das empresas em empresas.js. A conta soma todas as profissões.
-  const names=["Nível","Garra","Vesta","Transporte","Patrulha"];
-  const colors=["#ffcc72","#83e2a4","#ffa778","#fb91a3","#72d7ff"];
+  // Após o nível geral, as raças seguem a ordem dos modelos de frota.js.
+  const names=["Nível","Orix","Garra","Vesta","Transporte","Patrulha"];
+  const colors=["#ffcc72","#66e6ff","#83e2a4","#ffa778","#fb91a3","#72d7ff"];
   const panel=document.querySelector("#levels"),notice=document.querySelector("#xpNotice");
   const rows=names.map((name,id)=>{
     const row=document.createElement("div");
@@ -35,11 +35,14 @@ const levels=(()=>{
     key=testMode?null:"loner.niveis.v1."+nickname.trim().toLowerCase().normalize("NFC");
     let saved;
     if(key && !reset)try{saved=JSON.parse(pilotStore.getItem(key))}catch{}
+    // Partidas anteriores não tinham a linha de Orix.
+    if(Array.isArray(saved) && saved.length===5)saved.splice(1,0,0);
     totals=names.map((_,i)=>Number.isSafeInteger(saved?.[i]) && saved[i]>0?saved[i]:0);
     if(key && reset)try{pilotStore.setItem(key,JSON.stringify(totals))}catch{}
     render();
   }
-  function gain(id,amount){
+  function gain(amount){
+    const id=fleet.id()+1;
     if(!totals || !names[id] || !id || amount<=0)return;
     const before=[0,id].map(i=>rank(totals[i]).level);
     totals[id]+=amount;

@@ -24,7 +24,16 @@ function createGalaxy(){
 
 // Simulação compartilhada pelo modo solo e pelo servidor da sala.
 const factoryParts=["hullE","pulseE","burstE","driveE"];
-const fitsSocket=(index,id)=>factoryParts[index]===id || ([1,2].includes(index) && ["pulseE","burstE"].includes(id));
+const orixParts={
+  pulse10:{name:"Pulso L10",price:100,min:3,max:10},
+  hull30:{name:"Bastião E30",price:60,hp:30}
+};
+const hullLimit=id=>id==="hull30"?orixParts.hull30.hp:id==="hullE"?28:22;
+const damageRange={min:2,max:6};
+const laserStats=(parts,hullId)=>hullId!==0?damageRange:parts.includes("pulse10")?orixParts.pulse10:
+  parts.includes("pulseE")?damageRange:null;
+const fitsSocket=(index,id)=>factoryParts[index]===id || (index===0 && id==="hull30") ||
+  ([1,2].includes(index) && ["pulseE","pulse10","burstE"].includes(id));
 function createBattle(storage=null) {
   const galaxy=createGalaxy();
   // Posições sorteadas uma única vez em Oris e compartilhadas por todas as salas.
@@ -32,7 +41,6 @@ function createBattle(storage=null) {
   const base=bases[0];
   const rollTime=2,rollCooldown=20;
   const cooldown=3, reach=1100;
-  const damageRange={min:2,max:6};
   const blastDuration=1.4;
   const pilots=new Map(),shots=[],bursts=[],impacts=[],discharges=[],wrecks=[];
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
@@ -67,8 +75,9 @@ function createBattle(storage=null) {
   let nextPatrol=roamerStart,scanAt=0;
   function fighter(i,center,radius,phase){
     const a=phase+clock*110/radius;
-    const {level,maxHp,minDamage,maxDamage}=galaxy.at(center.x,center.y);
-    return {i,center,radius,phase,x:center.x+radius*Math.cos(a),y:center.y+radius*Math.sin(a),
+    const {level,maxHp:baseHp,minDamage,maxDamage}=galaxy.at(center.x,center.y);
+    const maxHp=baseHp+(center.viper?4:0);
+    return {i,center,radius,phase,burstReady:0,remaining:0,x:center.x+radius*Math.cos(a),y:center.y+radius*Math.sin(a),
       a:a+Math.PI,vx:0,vy:0,leaving:false,enemy:null,level,maxHp,minDamage,maxDamage,hp:maxHp,cool:1,flash:0};
   }
   for(const center of bases){
@@ -76,6 +85,23 @@ function createBattle(storage=null) {
       const id=pirates.size?nextPatrol++:0;
       const phase=Math.PI/2+tau*j/3+(center.number-1)*1.73;
       pirates.set(id,fighter(id,center,patrolRadius,phase));
+    }
+  }
+
+  // Uma Víbora em Oris e nove em setores distintos até encerrar a partida.
+  const candidates=galaxy.regions.slice(1);
+  for(let j=0;j<10;j++){
+    const region=j===0?galaxy.regions[0]:candidates.splice(Math.floor(Math.random()*candidates.length),1)[0];
+    const start=Math.random()*tau;
+    for(let k=0;k<64;k++){
+      const angle=start+k*2.4,d=j===0?13000+Math.random()*3000:5000+Math.random()*5500;
+      const center={viper:true,x:region.x+d*Math.cos(angle),y:region.y+d*Math.sin(angle)};
+      if(galaxy.at(center.x,center.y)!==region || bases.some(site=>range(center,site)<5300))continue;
+      if(center.x<galaxy.left+1800 || center.x>galaxy.right-1800 ||
+         center.y<galaxy.top+1800 || center.y>galaxy.bottom-1800)continue;
+      const id=nextPatrol++;
+      pirates.set(id,fighter(id,center,620,Math.random()*tau));
+      break;
     }
   }
 
@@ -141,7 +167,7 @@ function createBattle(storage=null) {
     }
     // Loner, Garra própria, Vesta, Rota Sul, Garra emprestada e Sentinela.
     p.hullId=[1,2,3,4,5].includes(data[9])?data[9]:0;
-    const maxHp=p.hullId===0 && p.parts[0]?28:22;
+    const maxHp=p.hullId===0?hullLimit(p.parts[0]):22;
     p.hull=p.hulls[p.hullId]??={hp:maxHp,maxHp,hit:-Infinity};
     const dt=(stamp-p.stamp)/1000;
     if(dt>0){
@@ -166,12 +192,12 @@ function createBattle(storage=null) {
       p.volley={target,hull:p.hullId,left:3,wait:0};
     }
   }
-  function shoot(origin,target,speed,owner,rapid=false){
+  function shoot(origin,target,speed,owner,rapid=false,laser=null){
     const a=Math.atan2(target.x-origin.x,origin.y-target.y);
     const dx=Math.sin(a),dy=-Math.cos(a),r=owner?60:43;
     // Mesmo à queima-roupa, há tempo para reagir ao disparo.
     const wait=Math.max(0,.55-(range(origin,target)-r-48)/speed);
-    shots.push({wait,minDamage:origin.minDamage,maxDamage:origin.maxDamage,id:++serial,x:origin.x+dx*r,y:origin.y+dy*r,
+    shots.push({wait,minDamage:laser?.min??origin.minDamage,maxDamage:laser?.max??origin.maxDamage,id:++serial,x:origin.x+dx*r,y:origin.y+dy*r,
       vx:dx*speed,vy:dy*speed,owner,life:2.6,speed,target:owner?target.i:target.id,
       rapid});
     // O disparo pode atingir o alvo antes do próximo envio da sala.
@@ -193,6 +219,7 @@ function createBattle(storage=null) {
       return p.hull.hp>0 && !protectedAt(p.x,p.y) && range(p,center)<(center.number?2400:1750) && range(p,b)<=detection;
     })
       .sort((p,q)=>range(p,b)-range(q,b))[0];
+    if(b.enemy!==target?.id)b.remaining=0;
     b.enemy=target?.id ?? null;
     const orbit=b.phase+clock*110/radius+.2;
     let dx=center.x+radius*Math.cos(orbit)-b.x;
@@ -204,7 +231,16 @@ function createBattle(storage=null) {
       const lead=Math.min(0.7,dist/740)*0.76;
       const aim=Math.atan2(target.x+target.vx*lead-b.x,b.y-target.y-target.vy*lead);
       // Depois da passagem, abrir uma curva e ganhar distância para novo ataque.
-      if(dist<=reach && b.cool<=1e-8) shoot(b,target,900,0);
+      if(dist<=reach && b.cool<=1e-8){
+        if(center.viper && clock>=b.burstReady){
+          b.remaining=3;
+          b.burstReady=clock+20;
+        }
+        if(b.remaining){
+          shoot(b,target,1050,0,true);
+          b.cool=--b.remaining ? .18 : cooldown;
+        }else shoot(b,target,900,0);
+      }else if(dist>reach)b.remaining=0;
       if(dist<290) b.leaving=true;
       if(dist>610) b.leaving=false;
       if(b.leaving){
@@ -215,7 +251,7 @@ function createBattle(storage=null) {
         speed=dist>680?200:140;
 
       }
-    }else b.leaving=false;
+    }else {b.leaving=false;b.remaining=0}
 
     dx=Math.sin(bearing);dy=-Math.cos(bearing);
     const delta=turn(Math.atan2(dx,-dy)-b.a);
@@ -239,14 +275,15 @@ function createBattle(storage=null) {
     const p=pilots.get(id);
     if(!p?.hull.hp || p.hullId!==0 || !Number.isInteger(index) || index<0 || index>=4)return false;
     const prev=p.parts[index],pos=p.spares.indexOf(part);
+    if(index===0 && p.hull.hp+hullLimit(part)<=p.hull.maxHp)return false;
     if(part===null){
-      if(!prev || creditCapacity(p)-p.hold<100 || (index===0 && p.hull.hp<=6))return false;
+      if(!prev || creditCapacity(p)-p.hold<100)return false;
     }else if(pos<0 || !fitsSocket(index,part))return false;
     if(part!==null)p.spares.splice(pos,1);
     if(prev)p.spares.push(prev);
     p.parts[index]=part;
     if(index===0){
-      const max=part?28:22;
+      const max=hullLimit(part);
       p.hull.hp+=max-p.hull.maxHp;
       p.hull.maxHp=max;
     }
@@ -309,12 +346,26 @@ function createBattle(storage=null) {
       }
     }
   }
+  const atTable=p=>p?.docked && p.hull.hp && range(p,safeZone)<=1600;
   function claim(id,wreck,index,requested){
+    if(wreck==="container"){
+      const p=pilots.get(id);
+      if(!atTable(p) || !p.opening || Date.now()<p.opening || !p.contents?.items)return 0;
+      const taken=takeItem(p,p.contents,index,requested);
+      if(taken && !p.contents.items.some(Boolean)){
+        p.contents=null;
+        p.opening=0;
+      }
+      return taken;
+    }
     const p=pilots.get(id),w=wrecks.find(b=>b.id===wreck);
-    if(!p?.hull.hp || p.docked || !w || range(p,w)>310 || w.expires<=clock || w.deadline<=Date.now() ||
-      !Number.isInteger(index) || !w.items[index] || !Number.isInteger(requested) || requested<=0)return 0;
+    if(!p?.hull.hp || p.docked || !w || range(p,w)>310 || w.expires<=clock || w.deadline<=Date.now())return 0;
+    return takeItem(p,w,index,requested);
+  }
+  function takeItem(p,w,index,requested){
+    if(!Number.isInteger(index) || !w.items[index] || !Number.isInteger(requested) || requested<=0)return 0;
     const item=w.items[index];
-    if(factoryParts.includes(item)){
+    if(factoryParts.includes(item) || Object.hasOwn(orixParts,item)){
       if(creditCapacity(p)-p.hold<100)return 0;
       w.items[index]=0;w.partCount--;p.spares.push(item);
       return item;
@@ -348,7 +399,7 @@ function createBattle(storage=null) {
   }
   function trade(id,name,request){
     const p=pilots.get(id);
-    if(!p?.docked || !p.hull.hp || range(p,safeZone)>1600)return "Atracagem necessária na nave-mãe.";
+    if(!atTable(p))return "Atracagem necessária na nave-mãe.";
     const {action,price,offer}=request;
     if(action==="unseal"){
       if(p.opening || !p.crates)return "Mesa ocupada ou sem carga.";
@@ -359,10 +410,23 @@ function createBattle(storage=null) {
     if(action==="collect"){
       if(!p.opening || Date.now()<p.opening)return "A carga ainda não está pronta.";
       const {credits,kits}=p.contents??={credits:60+Math.floor(Math.random()*158),kits:Math.floor(Math.random()*6)};
-      if(kitRoom(p)<kits)return "Libere um espaço para os kits. O conteúdo está guardado na mesa.";
-      p.opening=0;p.contents=null;
-      p.balance+=credits;p.kits+=kits;
-      return credits+" CR na conta · "+kits+" kit"+(kits===1?"":"s")+" de microrrobôs no porão.";
+      if(!p.contents.items){
+        const items=Array(8).fill(0);
+        for(let i=0;i<credits;i+=100)items[i/100]=Math.min(100,credits-i);
+        items.fill("repair",Math.ceil(credits/100),Math.ceil(credits/100)+kits);
+        p.contents.items=items;
+      }
+      return "Contêiner aberto.";
+    }
+    if(action==="module"){
+      const part=request.part;
+      if(typeof part!=="string" || !Object.hasOwn(orixParts,part))return "Peça indisponível.";
+      const product=orixParts[part];
+      if(creditCapacity(p)-p.hold<100)return "Libere um espaço no porão para a peça.";
+      if(p.balance<product.price)return "Saldo insuficiente na conta.";
+      p.balance-=product.price;
+      p.spares.push(part);
+      return product.name+" no porão. Use N na Loner E90 para instalar.";
     }
     if(action!=="list" && !kitRoom(p))return "Porão cheio. Libere um espaço para o kit.";
     if(action==="supply"){
@@ -403,7 +467,7 @@ function createBattle(storage=null) {
     if(p && values){
       Object.assign(p,values);
       if(p.hullId===0 && values.parts){
-        const max=p.parts[0]?28:22;
+        const max=hullLimit(p.parts[0]);
         if(p.hull.hp)p.hull.hp=Math.max(1,p.hull.hp+max-p.hull.maxHp);
         p.hull.maxHp=max;
       }
@@ -450,7 +514,8 @@ function createBattle(storage=null) {
           if(--volley.left===0)p.volley=null;
         }
       }
-      if((p.hullId!==0 || p.parts.includes("pulseE")) && target?.hp && range(p,target)<=reach && p.cool<=1e-8) shoot(p,target,1150,p.id);
+      const laser=laserStats(p.parts,p.hullId);
+      if(laser && target?.hp && range(p,target)<=reach && p.cool<=1e-8)shoot(p,target,1150,p.id,false,laser);
     }
     if(clock>=scanAt){updatePatrols(live);scanAt=clock+.5}
     for(const b of pirates.values())steer(b,live,dt);
@@ -477,7 +542,7 @@ function createBattle(storage=null) {
         continue;
       }
       if(impact){
-        const {min,max}=!s.owner?{min:s.minDamage,max:s.maxDamage}:s.rapid?{min:1,max:2}:damageRange;
+        const {min,max}=s.rapid?{min:1,max:2}:{min:s.minDamage,max:s.maxDamage};
         const damage=Math.min(hull.hp,min+Math.floor(Math.random()*(max-min+1)));
         hull.hp-=damage;
         const pilot=s.owner || s.target;

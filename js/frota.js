@@ -9,7 +9,7 @@ const fleet=(()=>{
   fighter.src="imagens/naves/sentinela-p1.png";
   // A ordem também identifica o modelo na rede.
   const models=[
-    {title:"Loner E90",hp:28,image:loner,limits:[440,300],skill:"Viagem",owned:true,description:"Nave dos Oris com dois modos de voo, viagem e batalha."},
+    {title:"Loner E90",hp:28,image:loner,limits:[440,300],skill:"Viagem",owned:true,description:"Nave dos Orix com dois modos de voo, viagem e batalha."},
     {title:"Garra R1",image:tug,limits:[440,300],skill:"Viagem",price:0,key:"garra.r1",description:"Nave compacta da Garra com motores duplos e canhões leves."},
     {title:"Vesta M1",image:miner,limits:[440,300],skill:"Viagem",price:0,key:"vesta.m1",scale:.88,description:"Nave leve da Forja Vesta, equipada para viagens e combate."},
     {title:"Rota Sul C1",image:hauler,limits:[520,300],skill:"Transporte",price:0,key:"rotasul.c1",scale:.88,slots:15,description:"Cargueira rápida da Rota Sul com 15 espaços no porão."}
@@ -42,7 +42,7 @@ const fleet=(()=>{
     document.querySelector(".shipName").textContent=model.title.toUpperCase();
     document.querySelector(".tiers div").firstChild.textContent=model.skill+" ";
     document.querySelector(".tiers div b").textContent=index?"Nv. 1":"Tier E";
-    document.querySelector(".profile dd:last-child").textContent=!index?"Aluguel · Oris":model.owned?"Própria · "+brand:"Empréstimo";
+    document.querySelector(".profile dd:last-child").textContent=!index?"Aluguel · Orix":model.owned?"Própria · "+brand:"Empréstimo";
     cargo.setAttribute("aria-label","Inventário da "+model.title);
     const header=document.querySelector("h1");
     header.querySelector("svg").nextSibling.textContent=brand.toUpperCase()+" ";
@@ -96,7 +96,7 @@ const fleet=(()=>{
   };
   rent.onclick=()=>{equip(1);display(1)};
   find("#closeDealer").onclick=()=>dealer.close();
-  return {maxHp:()=>current===0 && salvage.equipped("hullE")?28:22,tug,loner,miner,hauler,fighter,restore,open,name:()=>models[current].title,
+  return {maxHp:()=>current===0?salvage.maxHp():22,tug,loner,miner,hauler,fighter,restore,open,name:()=>models[current].title,
     id:()=>current,model:(index=current)=>models[index]||models[0],
     hullId:()=>current===1 && !models[1].owned?4:current===4?5:current,
     limit:mode=>models[current].limits[mode-1],
