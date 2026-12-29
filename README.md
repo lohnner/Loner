@@ -1,31 +1,31 @@
-# Loner E90
+# Maré de Ferro
 
-[Entrar no teste multiplayer](https://lohnner.github.io/Loner/)
+Abra [index.html](index.html) no navegador. O jogo funciona sem build. Escolha um nome de capitão. O último capitão volta automaticamente no mesmo navegador. Use **? → Trocar capitão** para mudar de partida.
 
-Escolha a primeira empresa, viaje na Loner E90 e retire as naves iniciais gratuitamente nos estaleiros. Até 16 pilotos podem explorar o universo juntos enquanto o anfitrião estiver online. Use um apelido público. A sala não salva o progresso após sair ou recarregar.
+![Porto da Bruma](mar/previa.jpg)
 
-## Controles
+O bote Andorinha começa com 32 PV, três tábuas, uma garrafa de rum e um canhão por lado. Há um corsário de velas vermelhas a estibordo.
 
-- W e S controlam a propulsão. A e D giram a nave. Q e E deslocam a nave de lado.
-- 1 ativa viagem, 2 ativa batalha e 3 ativa a especialidade da nave. Na Sentinela P1, V ativa viagem e 1 dispara a rajada tripla.
-- Tab seleciona o pirata mais próximo em batalha. Os dois lados disparam a cada três segundos. O dano causado aparece em amarelo e o recebido em vermelho. Selecione outro alvo após cada abate.
-- R ativa microrrobôs por 8 segundos. Eles reparam 1 ponto de casco por segundo, até o limite de 22. Há kits na Forja e nos contêineres espaciais.
-- H chama a torre ou faz a varredura no cinturão. F abre contêineres ou inicia a mineração. E interage a pé e carrega o laser de mineração.
-- M abre o mapa, I abre o inventário e P pausa.
-- F1 mostra ou recolhe os comandos de voo.
+| Comando | Ação |
+| --- | --- |
+| W / S | Aumentar ou reduzir a abertura das velas |
+| A / D | Girar o leme |
+| Espaço | Recolher as velas |
+| 1 | Navegar e marcar um destino com o clique |
+| 2 | Mostrar os arcos de tiro e disparar com o clique |
+| M | Abrir a carta, clicar para marcar um destino |
+| I | Abrir o porão de dez espaços |
+| F | Abrir destroços a menos de 125 m |
+| H | Atracar para acessar o cofre, o baú e o estaleiro |
 
-## Jogar localmente
+Antecipe o deslocamento do alvo. Cada bateria recarrega em 2,6 s e alcança 410 m. A proa e a popa não disparam. O mar ganha altura em águas abertas. Use um navegador com WebGL 2 para ver a superfície em 3D.
 
-Abra index.html para jogar sozinho. Para multiplayer local, instale o Node.js com npm, execute `npm install` e `npm start` na pasta do projeto e abra o endereço do terminal em janelas com apelidos diferentes.
+Arraste itens para organizar o porão. Clique com o botão direito nas tábuas para recuperar 10 PV ou no rum para acelerar por 10 s. Destroços duram 150 s. Um naufrágio deixa o conteúdo do porão na água. O cofre e o baú ficam protegidos. Deposite ouro no cais e venda seda e rubis para comprar a chalupa (100 dobrões) e o brigue (380).
 
-O GitHub Pages oferece o modo solo. A sala para dois pilotos usa um servidor WebSocket local.
+## Multiplayer local
 
-## Pastas
+Com Node.js e a dependência ws instalada, rode `npm start` e abra o endereço exibido. Até 16 capitães compartilham o mar em modo cooperativo. Guarde o PIN de quatro dígitos do primeiro acesso. O anfitrião salva as partidas em `%LOCALAPPDATA%\LonerServer\Mare\pilotos`. As contas da versão espacial ficam separadas.
 
-- `js/` contém a lógica do jogo e a comunicação multiplayer.
-- `css/` contém os estilos da interface.
-- `imagens/` separa cenários, naves, personagens e itens.
-- `audio/` contém os sons incorporados e as pastas de arquivos WAV, MP3 e DAT disponíveis localmente.
-- `servidor/` contém o servidor local e o script de inicialização.
+## Validação
 
-Na raiz, use `Teste Piratas.html` para entrar direto no combate ou `node verificar.cjs` para rodar os testes rápidos.
+Use `node verificar.cjs` ou `node verificar.cjs --navegador` com Playwright e Edge. A cópia local anterior está em `espacial/index.html`.

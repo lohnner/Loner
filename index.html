@@ -1,336 +1,57 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Loner</title>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/painel.css">
-  <link rel="stylesheet" href="css/mercado.css">
-  <script defer src="audio/loops.js"></script>
-  <script defer src="js/mercado.js"></script>
-  <script defer src="js/oris.js"></script>
-  <script defer src="vendor/peerjs/peerjs.min.js"></script>
-  <script defer src="js/conexao.js"></script>
-  <script defer src="js/rede.js"></script>
-  <script defer src="js/batalha.js"></script>
-  <script defer src="js/cargas.js"></script>
-  <script defer src="js/combate.js"></script>
-  <script defer src="js/forja.js"></script>
-  <script defer src="js/policia.js"></script>
-  <script defer src="js/raspagem.js"></script>
-  <script defer src="js/transporte.js"></script>
-  <script defer src="js/frota.js"></script>
-  <script defer src="js/destrocos.js"></script>
-  <script defer src="js/niveis.js"></script>
-  <script defer src="js/empresas.js"></script>
-  <script defer src="js/atlas.js"></script>
-  <script defer src="js/script.js"></script>
-  <script defer src="js/painel.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maré de Ferro · Corsários</title>
+<link rel="stylesheet" href="css/painel.css">
+<link rel="stylesheet" href="mar/deque.css">
+<script defer src="vendor/peerjs/peerjs.min.js"></script><script defer src="mar/conexao.js"></script>
+<script defer src="mar/mundo.js"></script><script defer src="mar/ondas.js"></script><script defer src="mar/barco.js"></script>
+<script defer src="mar/jogo.js"></script>
 </head>
-<body>
-  <div id="pilotActions" class="pilotMenu" hidden></div>
-  <div id="partyInvite" class="pilotMenu" hidden></div>
-  <button id="partyLeave" hidden></button>
-  <canvas id="universe" aria-label="Universo de Loner"></canvas>
-  <div id="bridge">
-    <div id="portSide" class="rail">
-      <div class="module radar">
-        <h3><i>◎</i> Minimapa <small id="sector"></small></h3>
-        <div id="currentRegion"></div>
-        <div id="radarMount"></div>
-        <button id="deckRadar" title="Abrir mapa geral (M)"><span><i></i></span></button>
-        <div class="mapTools"><button id="zoomOut" aria-label="Reduzir zoom">−</button><button id="worldMap">Mapa geral · M</button><button id="zoomIn" aria-label="Ampliar zoom">+</button></div>
-      </div>
-      <div class="module">
-        <h3><i>✦</i> Experiência <small id="callsign"></small></h3>
-        <div id="xpRows"></div>
-      </div>
-      <div class="module orders"><h3><i>⌖</i> Navegação</h3><div id="ordersMount"></div><div id="deckOrders"></div></div>
-    </div>
-    <div id="starboard" class="rail">
-      <div class="module">
-        <h3><i>◈</i> Sistemas da nave</h3>
-        <div id="meters">
-          <div><i></i><span>Casco</span><b></b></div>
-        </div>
-      </div>
-      <div class="module">
-        <h3><i>▲</i> <span id="modelName"></span><small id="shipMode"></small></h3>
-        <div class="shipView"><img id="shipArt" alt=""><div id="shipSpecs"><span>Dano <b>2 – 6</b></span><span>Disparo <b>3 s</b></span><span>Classe <b>Inicial</b></span></div></div>
-        <div id="speedMount"></div>
-      </div>
-      <div class="module hold">
-        <h3><i>▦</i> Inventário <small id="occupied"></small></h3>
-        <div id="quickSlots"></div>
-        <button id="openHold">Abrir inventário · I</button>
-      </div>
-      <div class="module" id="sessionPanel">
-        <h3><i>◷</i> Sessão <small id="elapsedFlight"></small></h3>
-        <div><span>Experiência</span><b id="earnedXP">0 XP</b></div>
-        <div><span>Balanço</span><b id="netCredits">0 CR</b></div>
-      </div>
-      <div class="module" id="pullMount"></div>
-      <div class="module actions"><h3><i>ϟ</i> <span id="actionTitle">Habilidades</span></h3><div id="skillMount"></div><div id="deckActions"></div></div>
-    </div>
-    <div id="flightLog" class="module">
-      <div class="logTabs"><button aria-pressed="true">Diário de bordo</button><button aria-pressed="false">Experiência</button><button aria-pressed="false">Combate</button><small id="coords"></small></div>
-      <div id="events" role="log"></div>
-    </div>
-  </div>
-  <div id="battleHud" hidden></div>
-  <div id="xpNotice" popover="manual" role="status"></div>
-  <div id="zoneAlert" role="alert" hidden>Você entrou na área PvP</div>
-  <div id="crew" hidden></div>
-  <header>
-    <h1><svg viewBox="0 0 40 36" aria-hidden="true"><path fill="#ff922f" d="M20 1 38 34 20 25 2 34Z"/><path fill="#101827" d="M20 12 26 26 20 23 14 26Z"/></svg>LONER <small>E90</small></h1>
-    <time id="brasilia" aria-label="Horário de Brasília"></time>
-    <span id="ping" title="Tempo de ida e volta até a sala" hidden></span>
-    <span id="frameRate"></span>
-    <div id="locationName"></div>
-    <button id="panels" title="Alternar painéis" aria-label="Painéis de voo" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8 4v16M16 4v16"/></svg></button>
-    <button id="cargoButton" aria-label="Inventário (I)" title="Inventário (I)">
-      <svg viewBox="0 0 24 24"><path d="M3 7 12 2l9 5v10l-9 5-9-5Zm0 0 9 5 9-5M12 12v10M7 5l9 5"/></svg>
-    </button>
-    <button id="pause" aria-label="Pausar" title="Pausar ou continuar (P)">
-      <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
-    </button>
-    <button id="full" aria-label="Tela cheia" title="Tela cheia">
-      <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
-    </button>
-  </header>
-  <button id="wreckAction" hidden>F · Saquear</button>
-  <button id="tower" hidden></button>
-  <aside role="button" tabindex="0" title="Mapa geral (M)" aria-label="Abrir mapa geral (M)">
-    <canvas id="radar" aria-label="Minimapa com fronteiras, níveis e zonas PvE"></canvas>
-    <div><span>Orix</span> <span id="distance"></span></div>
-  </aside>
-  <nav id="modes" aria-label="Modos da nave" hidden>
-    <button aria-pressed="true"><b>1</b> Viagem</button>
-    <button aria-pressed="false"><b>2</b> Batalha</button>
-  </nav>
-  <dialog aria-labelledby="mapTitle">
-    <div class="mapHead">
-      <h2 id="mapTitle">Mapa geral</h2>
-      <div id="atlasTools">
-        <button id="lessAtlas" aria-label="Diminuir zoom">−</button>
-        <button id="fitAtlas" title="Mostrar o mapa inteiro">Mapa inteiro</button>
-        <button id="moreAtlas" aria-label="Aumentar zoom">+</button>
-        <button id="findPilot">Minha nave</button>
-      </div>
-      <button id="closeMap" aria-label="Fechar mapa">×</button>
-    </div>
-    <div id="mapPanels">
-      <canvas id="atlas" aria-label="Mapa dos quinze setores, do sul para o norte"></canvas>
-      <div id="regionPanel">
-        <div id="regionStats"><small></small><strong></strong><span></span></div>
-        <h3>Arredores da nave</h3>
-        <canvas id="chart" aria-label="Detalhe do setor e áreas PvE"></canvas>
-      </div>
-    </div>
-    <div class="mapInfo"><span id="range"></span><span>Roda do mouse · Zoom　 Arraste para mover　 M · Fechar</span></div>
-  </dialog>
-  <dialog id="cargo" aria-label="Inventário da Loner E90">
-    <div class="mapHead"><h2>Inventário</h2><button id="closeCargo" aria-label="Fechar inventário">×</button></div>
-    <div class="cargoBody">
-      <div class="profile">
-        <div class="shipName">LONER <em>E90</em></div>
-        <div class="blueprint"><img src="imagens/naves/nave-inicial-corrigida.png" alt="Loner E90"></div>
-        <div class="tiers"><div>Viagem <b>Tier E</b></div><div>Batalha <b>Tier E</b></div></div>
-        <dl>
-          <dt>Piloto</dt><dd id="pilotName"></dd>
-          <dt>Estado</dt><dd id="flightStatus"></dd>
-          <dt>Velocidade</dt><dd id="cargoSpeed"></dd>
-          <dt>Dano mínimo</dt><dd id="damageMin"></dd>
-          <dt>Dano máximo</dt><dd id="damageMax"></dd>
-          <dt>Contrato</dt><dd>Aluguel · Orix</dd>
-        </dl>
-      </div>
-      <div id="modules" hidden>
-        <div class="moduleHead"><img src="imagens/naves/nave-inicial-corrigida.png" alt=""><div><small>OFICINA DE BORDO</small><h3></h3></div><strong></strong></div>
-        <div id="sockets"></div>
-        <p id="moduleHint" role="status"></p>
-      </div>
-      <div id="cachePanel" hidden>
-        <div class="readings"><b id="cacheName"></b><span id="remaining"></span></div>
-        <div id="cacheSlots"></div>
-        <p id="lootHint" role="status"></p>
-      </div>
-      <div class="storage">
-        <div class="readings">Porão de carga <b id="count"></b></div>
-        <div class="capacity"><div id="cargoFill"></div></div>
-        <div id="slots"></div>
-        <div id="levels" role="group" aria-label="Nível do piloto e das raças"></div>
-        <div class="readings"><span id="balance"></span><span id="closeKey">I · Fechar</span></div>
-      </div>
-    </div>  </dialog>
-  <button id="useKit" popover="auto" type="button">
-    <img src="imagens/itens/microrrobos.png" alt="">
-    <span>Usar<small></small></span>
-  </button>
-  <button id="sendCredits" popover="auto" type="button">
-    <img src="imagens/itens/creditos.svg" alt="">
-    <span>Enviar para a conta<small></small></span>
-  </button>
-  <dialog id="radio" aria-labelledby="greeting">
-    <figure class="portrait">
-      <img src="imagens/personagens/luma.png" alt="Luma, droide da nave-mãe">
-      <figcaption><strong>Luma</strong>Torre de controle</figcaption>
-    </figure>
-    <div class="transmission">
-      <div class="channel"><span>Frota Orix</span>
-        <svg viewBox="0 0 60 20" aria-hidden="true"><path d="M2 9v2m5-5v8m5-11v14m5-10v6m5-12v18m5-15v12m5-8v4m5-7v10m5-12v14m5-10v6m5-5v4m5-3v2"/></svg>
-      </div>
-      <div class="dialogue">
-      <h2 id="greeting">Boas-vindas à nave-mãe Orix!</h2>
-      <p id="speech">Sou Luma, uma IA da raça Orix. Qual é o seu nome de piloto?</p>
-      </div>
-      <input id="nick" type="text" placeholder="Seu apelido" aria-label="Apelido do piloto" required maxlength="20" autocomplete="off" autofocus>
-      <button id="next" disabled>Confirmar apelido</button>
-    </div>
-  </dialog>
-  <dialog id="journey" aria-labelledby="journeyTitle">
-    <h2 id="journeyTitle">Partida encontrada</h2>
-    <p>Continue sua viagem ou comece do zero na Loner E90.</p>
-    <button id="continueCareer">Continuar</button>
-    <button id="startCareer">Nova partida</button>
-  </dialog>
-  <div id="task" hidden>
-    <b>Voo livre</b>
-    <div id="hint">M · Mapa &nbsp; F · Saquear destroços</div>
-  </div>
-  <section hidden><h2>Voo pausado</h2><button id="resume">Continuar</button></section>
-  <footer>
-    <div class="speed"><span id="boostStatus">Velocidade</span>
-      <div><output>0,000</output> UA/s</div>
-      <div class="track"><div></div></div>
-    </div>
-    <div id="pullPanel" hidden>
-      <h3><i>▣</i> Cargas</h3>
-      <button id="pullSkill" title="5 · Puxar contêiner por 5 segundos" aria-label="Puxar contêiner" aria-keyshortcuts="5">
-        <img src="imagens/itens/conteiner.png" alt=""><span>5</span><b></b><strong>Puxar contêiner</strong><small></small>
-      </button>
-    </div>
-    <div id="skills" role="group" aria-label="Habilidades da nave" hidden>
-      <button id="autoAttack" title="Tab · Selecionar alvo · 2 para atacar" aria-label="Selecionar alvo" aria-keyshortcuts="Tab">
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <circle cx="24" cy="24" r="15" stroke-dasharray="18 5.56" transform="rotate(10 24 24)"/>
-          <path d="M24 2v11m0 22v11M2 24h11m22 0h11"/>
-          <path d="m27 11-12 16h8l-2 10 12-17h-8z" fill="#fff4bc" stroke="none"/>
-        </svg>
-        <span>Tab</span><b></b>
-      </button>
-      <button id="rollSkill" title="Giro duplo evasivo · Esquiva por 2 s · Recarga de 20 s" aria-label="Giro duplo evasivo" aria-keyshortcuts="Q">
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <path fill="currentColor" stroke="none" d="M24 4L36 37 24 31 12 37Z"/>
-          <path d="M37 18C56 23 42 36 18 31S4 17 16 17M10 12l6 5-7 5" stroke-width="3"/>
-        </svg>
-        <span>Q</span><b></b>
-      </button>
-      <button id="burstSkill" hidden title="Rajada tripla · 1 a 2 de dano por tiro" aria-label="Rajada tripla">
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <g transform="rotate(35 24 24)" fill="currentColor" stroke="none">
-            <path d="M24 1l4 10-4 29-4-29zM13 10l3 9-3 24-3-24zM35 10l3 9-3 24-3-24z"/>
-          </g>
-        </svg>
-        <span>1</span><b></b>
-      </button>
-      <i aria-hidden="true"></i>
-      <i aria-hidden="true"></i>
-      <i aria-hidden="true"></i>
-    </div>
-    <div class="flightHelp">
-    <div class="keys" id="flightKeys" hidden>
-      <span><kbd>M</kbd>Mapa</span>
-      <span><kbd>W</kbd>Acelerar</span><span><kbd class="boostKey">Shift</kbd>Boost</span><span><kbd>S</kbd>Ré</span>
-      <span><kbd>A</kbd><kbd>D</kbd>Virar</span>
-      <span><kbd>Q</kbd>Esquiva</span><span><kbd>N</kbd>Melhorias</span>
-    </div>
-    <button id="toggleKeys" aria-controls="flightKeys" aria-expanded="false" aria-keyshortcuts="F1" title="Mostrar comandos (F1)">F1</button>
-    </div>
-  </footer>
-
-  <div id="deck" hidden>
-    <div id="hall">
-      <button class="site" id="shop">Mercado de Jogadores</button>
-      <button class="site" id="diner">Loja de Suprimentos</button>
-      <button class="site" id="hangar">Hangar</button>
-      <button class="site" id="cabin">Cabine do Piloto</button>
-      <div id="tableLoad" aria-hidden="true"><img src="imagens/itens/conteiner.png" alt=""></div>
-      <img id="crateTable" src="imagens/itens/mesa-caixas.png" alt="Mesa de abertura de caixas" title="Mesa de abertura de caixas">
-      <button class="site" id="chest">Baú</button>
-      <button class="site" id="exitCabin">Voltar ao convés</button>
-      <button class="site" id="miningShips">Naves Vesta</button>
-      <button class="site" id="dispatch">Quadro de missões</button>
-      <button class="site" id="miningUpgrades">Oficina Vesta</button>
-      <button class="site" id="fighters">Naves de combate</button>
-      <button class="site" id="armory">Munição e melhorias</button>
-      <button class="site" id="scrapShips">Naves Garra</button>
-      <button class="site" id="scrapUpgrades">Oficina Garra</button>
-      <button class="site" id="freighters">Naves de carga e transporte</button>
-      <button class="site" id="freightParts">Peças de transporte</button>
-      <div id="cargoDoor" aria-hidden="true"><i></i><i></i></div>
-      <button class="site" id="toSorting">Sala de Cargas</button>
-      <button class="site" id="fromSorting">Voltar ao convés</button>
-      <button class="site" id="cargoClerk">Bento · Logística</button>
-      <div id="walker"><img src="imagens/personagens/piloto.png" alt="Piloto" draggable="false"></div>
-    </div>
-    <div id="tableTimer" hidden></div><div id="walkHint" hidden></div>
-    <div id="freightReceipt" role="status" hidden></div>
-  </div>
-  <div id="vitals" hidden>
-    <b id="accountBalance" title="Conta protegida · Clique para sacar quando estiver atracado" tabindex="0" role="button"></b>
-    <em id="fuel"></em><div><i id="fuelFill"></i></div>
-  </div>
-  <dialog id="withdraw" aria-labelledby="withdrawLabel">
-    <form id="withdrawForm">
-      <h2 id="withdrawLabel">Sacar créditos</h2>
-      <p id="withdrawInfo"></p>
-      <label>Valor em CR <input id="withdrawValue" type="number" required min="1" step="1"></label>
-      <small>Os créditos no porão podem ser saqueados se outro jogador destruir sua nave.</small>
-      <div><button type="button" id="withdrawCancel">Cancelar</button><button id="withdrawConfirm">Sacar</button></div>
-    </form>
-  </dialog>
-  <dialog id="counter">
-    <div class="shopHead"><i class="merchant"></i><span><small></small><h2></h2></span><strong></strong></div>
-    <p></p>
-    <div id="tradingPost" hidden>
-      <div class="kitCard">
-        <img src="imagens/itens/microrrobos.png" alt="Três microrrobôs">
-        <div><h3>Kit de microrrobôs</h3><span>Repara 9 a 16 PV em 8 segundos. Em voo, clique com o botão direito no kit e escolha Usar.</span><b id="kitStock"></b></div>
-      </div>
-      <button id="buyKit">Comprar kit · 5 CR</button>
-      <div id="shipGoods"></div>
-      <div id="exchangeDesk">
-        <form id="listKit"><label for="offerPrice">Preço por kit em CR</label>
-          <input id="offerPrice" type="number" min="1" max="99999" step="1" required value="5">
-          <button>Anunciar 1 kit</button>
-        </form>
-        <h3>Ofertas da sala</h3><div id="offers"></div>
-      </div>
-      <div id="tradeReceipt" role="status"></div>
-    </div>
-    <div id="serviceActions"></div>
-    <button id="backDeck">Voltar</button>
-  </dialog>
-  <dialog id="dealer" aria-label="Estaleiro Garra">
-    <div class="salvageHead"><i class="merchant"></i><b>GARRA &nbsp; / &nbsp; ESTALEIRO</b><span id="shipFunds"></span><button id="closeDealer" aria-label="Fechar estaleiro">×</button></div>
-    <div class="catalog">
-      <div class="models">
-        <button aria-pressed="true"><img src="imagens/naves/garra-r1.png" alt="">Garra R1</button>
-        <button aria-pressed="false"><img src="imagens/naves/nave-inicial-corrigida.png" alt="">Loner E90</button>
-      </div>
-      <div class="shipStage"><img alt=""></div>
-      <div class="specs">
-        <small>NÍVEL 1</small><h2></h2><p></p>
-        <dl><dt>Viagem</dt><dd></dd><dt>Combate</dt><dd>300</dd><dt id="specialty"></dt><dd></dd><dt>Dano</dt><dd>2 – 6</dd><dt>Casco</dt><dd>22</dd></dl>
-        <button id="buyShip"></button><button id="rentShip">Empréstimo · 1 voo</button>
-        <div id="shipNote" role="status"></div>
-      </div>
-    </div>
-  </dialog>
-</body>
-</html>
-
-
-
+<body class="cockpit">
+<header><h1><span>⚓︎</span> MARÉ DE FERRO</h1>
+<nav id="modes"><button id="viajar"><kbd>1</kbd> Navegar</button><button id="batalha"><kbd>2</kbd> Canhões</button>
+<button id="atracar"><kbd>H</kbd> Atracar</button></nav>
+<div id="tools"><button id="som" title="Alternar som">Som ligado</button><button id="ajuda" title="Controles">?</button><button id="painel" title="Mostrar ou ocultar painéis">☷</button></div></header>
+<div id="vista"><canvas id="ocean"></canvas><canvas id="universe" aria-label="Navegação pelo arquipélago"></canvas>
+<div id="prompt" hidden></div><div id="mobile"><button data-dir="-1">↶</button><button id="velas">Velas</button><button data-dir="1">↷</button><button id="mapMobile">M</button><button id="bagMobile">I</button></div></div>
+<div id="bridge">
+<div id="portSide" class="rail">
+<div class="module radar"><h3><i>◎</i> Minimapa <small id="sector"></small></h3>
+<div id="currentRegion"></div><div id="radarMount"><canvas id="radar" width="460" height="370" title="Abrir mapa geral"></canvas></div>
+<div class="mapTools"><button id="zoomOut">−</button><button id="worldMap">Mapa geral · M</button><button id="zoomIn">+</button></div></div>
+<div class="module"><h3><i>✦</i> Experiência <small id="callsign"></small></h3><div id="xpRows"></div></div>
+<div class="module orders"><h3><i>⌖</i> Navegação</h3><div id="task"><b id="missao"></b><span id="hint"></span><button id="tracar">Traçar rota ao porto</button></div>
+<div id="teclas"><p><kbd>W</kbd> <kbd>S</kbd> Ajustar velas</p><p><kbd>A</kbd> <kbd>D</kbd> Girar o leme</p><p><kbd>Espaço</kbd> Recolher velas</p><p><kbd>F</kbd> Recolher saque</p></div></div></div>
+<div id="starboard" class="rail">
+<div class="module"><h3><i>◈</i> Estado do barco</h3>
+<div id="meters"><div><i id="hp"></i><span>Casco</span><b id="hpTxt"></b></div><div id="vitals"><span id="carteira"></span><b id="conta"></b></div></div></div>
+<div class="module"><h3><i>⚑</i> <span id="modelName"></span><small id="shipMode"></small></h3>
+<div class="shipView"><canvas width="260" height="260" id="shipArt"></canvas><div id="shipSpecs"><span>Dano <b id="shipDamage"></b></span><span>Disparo <b>2,6 s</b></span><span>Classe <b id="classe"></b></span></div></div>
+<div id="speedMount"><div class="speed"><span id="vela"></span><output id="speed"></output><div class="track"><div id="bar"></div></div></div></div></div>
+<div class="module hold"><h3><i>▦</i> Inventário <small id="occupied"></small></h3><div id="quickSlots"></div><button id="openHold">Abrir inventário · I</button></div>
+<div class="module" id="sessionPanel"><h3><i>◷</i> Sessão <small id="elapsedFlight"></small></h3><div><span>Experiência</span><b id="earnedXP"></b></div><div><span>Navios afundados</span><b id="kills"></b></div></div>
+<div class="module actions"><h3><i>⚔</i> Baterias laterais</h3><div id="guns"><div>Bombordo <b></b></div><div>Estibordo <b></b></div></div></div></div>
+<div id="flightLog" class="module"><div class="logTabs"><button aria-pressed="true">Diário de bordo</button><button>Experiência</button><button>Combate</button><small id="coords"></small></div><div id="events"></div></div></div>
+<dialog id="cargo"><div class="mapHead"><h2>Inventário</h2><button data-close>×</button></div>
+<div class="cargoBody"><div class="profile"><h3 id="nomeBarco"></h3><canvas id="retrato" width="260" height="260"></canvas><div id="ficha"></div></div>
+<div id="cachePanel" hidden><div class="readings"><b id="cacheName"></b></div><div id="cacheSlots"></div></div>
+<div class="storage"><div class="readings">Porão de carga <b id="count"></b></div><div class="capacity"><div id="cargoFill"></div></div>
+<div id="slots"></div><p id="lootHint"></p><div id="balance"></div></div></div></dialog>
+<dialog id="mapa"><div class="mapHead"><h2>Carta do arquipélago</h2><button data-close>×</button></div>
+<canvas id="atlas" width="1000" height="1000"></canvas><p>Selecione um destino para marcar a rota. &nbsp; <button id="limpar">Limpar rota</button></p></dialog>
+<dialog id="cais"><div class="mapHead"><h2 id="portoNome"></h2><button data-close>×</button></div>
+<div class="estaleiro"><div><img src="mar/porto.png" alt="Porto"><p>O carpinteiro repara o casco enquanto você está no cais.</p></div>
+<div><h3 id="saldo"></h3><button id="depositar">Depositar dobrões</button><button id="sacar">Sacar do cofre</button>
+<button id="vender">Vender seda e rubis</button><button id="comprar">Comprar tábua · 6 dobrões</button><button id="bau">Abrir baú</button><button id="melhorar"></button><button data-close>Zarpar</button></div></div></dialog>
+<dialog id="info"><div class="mapHead"><h2>Manual do capitão</h2><button data-close>×</button></div>
+<p><b>W / S</b> ajustam a abertura das velas. <b>A / D</b> giram o leme. <b>Espaço</b> freia.</p>
+<p><b>2</b> mostra os dois campos de tiro. Mova a mira e clique no mar para disparar. Antecipe o movimento do alvo. Cada lado leva 2,6 s para recarregar. <b>1</b> recolhe os canhões.</p>
+<p><b>F</b> abre os destroços próximos. <b>I</b> abre o porão. Use o botão direito nas tábuas para reparar 10 PV ou no rum para ganhar velocidade por 10 s.</p>
+<p><b>M</b> abre a carta. Marque um destino com o mouse. <b>H</b> atraca no porto próximo. Deposite o ouro e guarde a carga no baú antes de arriscar o alto-mar.</p>
+<p>O porão fica nos destroços se o barco afundar. Você retorna ao Porto da Bruma. O cofre, o baú e o barco são preservados.</p>
+<button id="trocar">Trocar capitão</button></dialog>
+<dialog id="entrada"><h2>Maré de Ferro</h2><p id="convite">Escolha o nome do capitão para começar ou continuar a viagem.</p>
+<form><input maxlength="20" id="nome" required autocomplete="off" placeholder="Nome do capitão"><input hidden id="pin" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="PIN"><button id="entrar">Embarcar</button></form></dialog>
+</body></html>

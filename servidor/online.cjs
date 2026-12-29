@@ -1,7 +1,7 @@
 "use strict";
 const {EventEmitter}=require("node:events");
 const path=require("node:path");
-const publicRoom=require("../js/conexao.js");
+const publicRoom=require("../mar/conexao.js");
 const modules=path.join(require("node:os").homedir(),".cache","codex-runtimes","codex-primary-runtime","dependencies","node","node_modules");
 const {chromium}=require(require.resolve("playwright",{paths:[__dirname,modules]}));
 

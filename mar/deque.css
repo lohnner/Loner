@@ -1,0 +1,96 @@
+*{box-sizing:border-box}
+body.cockpit{margin:0;color:#f8efda;font:14px 'Segoe UI',sans-serif;user-select:none;overflow:hidden;--rim:#57635f;--amber:#ffcd78;--ice:#86e6db}
+button,input{font:inherit;color:inherit;background:#123139;border:1px solid #70827e;border-radius:4px;padding:5px 10px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+button:hover:not(:disabled){color:#ffdb8a;border-color:#ffcb72}
+button:focus-visible,input:focus-visible{outline:2px solid #ffdb8a}
+[hidden]{display:none!important}
+header{position:fixed;display:flex;align-items:center;justify-content:space-between}
+.cockpit header{background:linear-gradient(#254048,#0a1b24);border-color:#987d52}
+.cockpit h1{font:700 clamp(14px,1.33vw,21px) Georgia;letter-spacing:1.6px;color:#f7d69a;margin:0;display:flex;align-items:center}
+h1 span{font:26px 'Segoe UI Symbol'}
+.cockpit #modes:not([hidden]){position:absolute;left:var(--rail)}
+.cockpit #modes button,.cockpit #tools button{width:auto;font-size:12px;background:linear-gradient(#2a4247,#142a31);border-color:#506669}
+.cockpit #modes button[aria-pressed=true]{color:#ffda93;background:#4c3b26;border-color:#c39049}
+kbd{font:600 11px Consolas,monospace;color:#f7d394;background:#07161caa;border:1px solid #536361;border-radius:3px;padding:2px 5px}
+#vista{position:fixed;inset:var(--top) var(--rail) var(--bottom);overflow:hidden;isolation:isolate}
+#vista #universe,#ocean{position:absolute;width:100%;height:100%;inset:0;touch-action:none}
+#vista:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 58px #00131f77;pointer-events:none}
+#prompt{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-weight:bold;padding:7px 12px;background:#041922dc;color:#ffe0a4;border:1px solid #bb965c;border-radius:4px;white-space:nowrap;cursor:pointer;z-index:1}
+.cockpit .rail{background:#09161b}
+#bridge .module{background:linear-gradient(145deg,#183038,#0a1922);border-color:#3f5557}
+#bridge h3,.logTabs{background:linear-gradient(#344d4d,#1a3037);border-color:#736345;color:#f8e9cc}
+#bridge button:not(:where(#pullSkill)){background:linear-gradient(#294348,#15282f);border-color:#475f61;padding:0 6px}
+#bridge .logTabs button[aria-pressed=true]{color:#ffdb92;background:#09161d}
+#events{background:#08181f;color:#bddcd8}
+#currentRegion{padding:6px 9px 0;color:#ffda93;font:600 14px Georgia}
+#radar{display:block;width:100%;cursor:pointer;border:1px solid #637469;border-radius:3px}
+#teclas{padding:0 10px;font-size:12px;color:#adc9ca}
+#teclas p{margin:9px 0}
+#bridge .orders{min-height:min-content}
+.cockpit #meters #vitals b:before{content:"Cofre"}
+#meters #vitals span{padding:0;color:#bdd8d6}
+.shipView{background:radial-gradient(circle at 26% 40%,#2f6564,#091b25 66%)}
+#shipArt{height:clamp(64px,13vh,160px);object-fit:contain}
+#speedMount .track,.capacity{height:5px;background:#050d12;margin:5px 0}
+#bar,#cargoFill{height:100%;background:#59d6c7}
+#bridge .actions{margin-top:auto}
+#bridge #teclas{line-height:1.05}
+#guns,#sessionPanel>div{padding:5px 10px;font-size:12px}
+#guns div,#sessionPanel>div{display:flex;justify-content:space-between;gap:5px}
+#guns div+div{margin-top:5px}
+#guns b{color:#83ebc2}
+#sessionPanel>div{margin:0}
+#quickSlots svg,.item svg{width:90%;height:90%;filter:drop-shadow(1px 3px 2px #0009);pointer-events:none}
+dialog{color:#dfedeb;background:radial-gradient(ellipse at top left,#244349,#081923 75%);box-shadow:0 16px 80px #000b;border:1px solid #b49361;border-radius:8px;padding:20px;width:min(94vw,540px);max-height:94dvh;scrollbar-color:#577 #112}
+dialog::backdrop{background:#04101796;backdrop-filter:blur(3px)}
+dialog h2,.profile h3{margin:0;font:700 23px Georgia;color:#ffdc9f}
+dialog p{line-height:1.6}
+.mapHead,.readings{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mapHead{border-bottom:1px solid #9d86615c;padding-bottom:12px}
+#cargo{width:min(94vw,890px)}
+.cargoBody,.estaleiro{display:grid;grid-template-columns:35% 65%;padding-top:16px}
+.profile,#cachePanel{padding:8px 16px 8px 0;border-right:1px solid #40595e}
+.profile{text-align:center}
+#retrato{width:80%;max-width:200px;background:radial-gradient(#356862,transparent 70%)}
+#ficha{line-height:1.9}
+.storage{padding:8px 0 8px 16px}
+#slots,#cacheSlots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:12px 0}
+.item{aspect-ratio:1;position:relative;padding:3px;min-width:0;background:#091922}
+.item[draggable=true],#bridge #quickSlots button[draggable=true]{background:radial-gradient(#594528,#0e1a22);border-color:#b78c48;cursor:grab}
+.item b{position:absolute;bottom:2px;right:3px;font-size:12px;color:#fff0bf;background:#07181fd4}
+.item small{position:absolute;top:3px;left:3px;color:#7eaaa9;font-size:10px}
+.item>*{pointer-events:none}
+#lootHint{color:#abd0ce}
+#balance,#saldo{color:#ffcd78}
+#mapa{width:min(96vw,79vh);padding:14px}
+#atlas{display:block;width:100%;cursor:crosshair}
+#mapa p{margin:6px 0 0;text-align:center;font-size:12px}
+.estaleiro{grid-template-columns:45% 55%;align-items:center;gap:0}
+.estaleiro img,.estaleiro p{width:94%}
+.estaleiro button{display:block;width:100%;margin:6px 0}
+#melhorar,#entrar{color:#ffe1a3;border-color:#c59753;background:#593d23}
+#entrada{width:min(92vw,410px)}
+#entrada form{display:flex;gap:6px}
+#entrada input{width:100%;min-width:0}
+#pin{letter-spacing:6px;font-weight:bold}
+#mobile{display:none}
+@media(max-height:705px){#sessionPanel{display:none}}
+@media(max-height:795px){#teclas{font-size:11px}#teclas p{margin:6px 0}}
+@media(max-height:695px){#teclas{display:none}#guns{display:flex;justify-content:space-around;font-size:11px}#guns div{flex-direction:column}#guns div+div{margin:0}}
+body.compacto{--rail:0px;--bottom:0px}
+.compacto #bridge,.compacto h1{display:none}
+.compacto #tools{margin-left:auto}
+@media(max-width:960px),(max-height:570px){
+body.cockpit{--rail:0px;--bottom:0px}
+.cockpit #bridge,.cockpit h1,#painel{display:none}
+#mobile{display:flex;position:absolute;bottom:8px;left:8px;gap:4px;z-index:2}
+#mobile button{touch-action:none;background:#092a36be}
+#prompt{bottom:54px;font-size:12px}
+#tools{margin-left:auto}
+.cockpit #modes button{min-width:0}kbd{display:none}
+.cockpit #modes button,.cockpit #tools button{padding:3px 6px;font-size:11px}
+.cargoBody{grid-template-columns:100%}.profile{display:none}.storage{padding:0}#cachePanel{border:none}
+}
+@media(max-width:430px){#som{max-width:47px;line-height:11px}}
