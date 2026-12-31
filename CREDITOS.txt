@@ -1,0 +1,40 @@
+SONS DO LONER - origem e licencas
+
+Gravacoes reais (cortadas, misturadas e com volume ajustado):
+
+tiro_*, recarga_*, vazio_*
+  The Free Firearm Sound Library, Ben Jaszczak e equipe - CC0 1.0
+  https://github.com/buddingmonkey/FreeFirearmsSFXLibrary
+  pistola = Walther PPQ 9mm | carabina = AR-15 | smg (Lince 9) = Carl Gustav M45 9mm | fuzil = AK-47
+  escopeta = Mossberg 190 calibre 12 | precisao = Tikka T3 | metralhadora e Quimera = SKS | bazuca e explosao = Mossberg 190 (tom alterado)
+  drone e sentinela (tiro_drone) = Walther PPQ, AR-15 e Mossberg 190 misturados e mais graves, para soar como revolver
+
+capsula_*
+  Restrained Firearms Soundpack
+  https://envalid.com
+  CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+
+passo_*
+  "hard footstep", Erdie - CC BY 3.0 - https://freesound.org/people/Erdie/sounds/41579/
+  areia: worthahep88 - CC0 - https://freesound.org/people/worthahep88/sounds/319224/
+
+alien_passo_*
+  Impact Sounds, Kenney (kenney.nl) - CC0, com a mesma areia de worthahep88
+
+acerto_*
+  Impact Sounds, Kenney (kenney.nl) - CC0
+  respingo: AGFX - CC BY 3.0 - https://www.freesound.org/people/AGFX/packs/1253/
+
+bala_metal_*, bala_pedra_*
+  Impact Sounds, Kenney (kenney.nl) - CC0, com a areia de worthahep88
+
+Os demais sons sao criados por modelos3d/fonte/sons.py.
+As licencas CC BY exigem manter estes creditos se o jogo for publicado.
+
+
+Feitos para o Loner
+criatura_*.wav e radio_*.wav: vozes geradas com Qwen3-TTS (Apache 2.0) e tratadas em publicar/tratar_voz.py
+cavar_*.wav: montagem com as gravacoes de bala_pedra e passo listadas acima, em tom grave
+
+tiro_doze_*, cartucho_doze_*, bomba_doze, tiro_granada_*, recarga_granada_*, tambor, tiro_rajada_* (0.0.6c)
+  montagem, por modelos3d/fonte/sons_armas.py, so com as gravacoes de armas ja listadas acima
